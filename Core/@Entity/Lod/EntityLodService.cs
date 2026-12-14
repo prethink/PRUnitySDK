@@ -2,30 +2,18 @@
 using UnityEngine;
 
 /// <summary>
-/// Считает уровень детализации всех <see cref="EntityLod"/> по камере игрока.
+/// Считает детализацию около активной камеры SDK и тел локальных игроков.
 /// </summary>
 /// <remarks>
-/// Видимость и расстояние даёт <see cref="CullingGroup"/>: Unity проверяет сферы сущностей в той же
-/// отрисовке, что и меши, — без своих проверок пирамиды и перебора камер. Камера — <see cref="Camera.main"/>
-/// (камера игрока помечена MainCamera); нет камеры или детализация выключена в настройках — все живут полностью.
-/// <para>
-/// Уровень: ближе <see cref="EntityLodSettings.NearDistance"/> — <see cref="EntityLodLevel.Full"/>, дальше
-/// в кадре — <see cref="EntityLodLevel.Reduced"/>, дальше вне кадра — <see cref="EntityLodLevel.Hidden"/>.
-/// </para>
+/// Ближний уровень считается по текущим позициям. Видимость дальних сфер берётся из
+/// <see cref="CullingGroup"/> активной камеры; если камера SDK неактивна, используется <see cref="Camera.main"/>.
+/// Без камеры или при выключенном LOD сущности остаются на полном уровне.
 /// </remarks>
 public class EntityLodService : PRMonoBehaviourSingletonBase<EntityLodService>
 {
     private readonly List<EntityLod> members = new();
 
-    /// <summary>
-    /// Полосы расстояний: ближняя зона и всё, что дальше, до бесконечности.
-    /// </summary>
-    /// <remarks>
-    /// Вторая полоса обязательна: сферу за последней заданной дистанцией <see cref="CullingGroup"/> считает
-    /// невидимой даже в кадре. С одной полосой в 15 м любая сущность дальше уходила в <see cref="EntityLodLevel.Hidden"/>:
-    /// у NPC вставала анимация, у ботов выключалось сглаживание тела, и они двигались рывками.
-    /// </remarks>
-    private readonly float[] distanceBands = { 0f, float.PositiveInfinity };
+    private readonly List<Vector3> localViewOrigins = new(2);
 
     private BoundingSphere[] spheres = new BoundingSphere[64];
 
@@ -97,7 +85,7 @@ public class EntityLodService : PRMonoBehaviourSingletonBase<EntityLodService>
         base.PRUpdate();
 
         EntityLodSettings settings = PRUnitySDK.Settings != null ? PRUnitySDK.Settings.EntityLod : null;
-        Camera camera = settings == null || settings.Enabled ? Camera.main : null;
+        Camera camera = settings == null || settings.Enabled ? SelectViewingCamera() : null;
 
         if (camera == null)
         {
@@ -111,16 +99,25 @@ public class EntityLodService : PRMonoBehaviourSingletonBase<EntityLodService>
         Evaluate(camera, settings != null ? settings.NearDistance : 15f);
     }
 
-    /// <summary>
-    /// Раздаёт уровни по камере и ответам <see cref="CullingGroup"/> с прошлой отрисовки.
-    /// </summary>
-    /// <remarks>
-    /// Отдельно от <see cref="PRUpdate"/>, без настроек проекта и <see cref="Camera.main"/>: тесты зовут его
-    /// со своей камерой и ближней зоной.
-    /// </remarks>
+    private static Camera SelectViewingCamera()
+    {
+        Camera current = CameraTracker.TryGetInstance(out CameraTracker tracker) ? tracker.Current : null;
+        return current != null && current.isActiveAndEnabled ? current : Camera.main;
+    }
+
+    // Evaluated separately from PRUpdate so tests can supply a camera and near distance.
     internal void Evaluate(Camera camera, float nearDistance)
     {
-        SetupGroup(camera, nearDistance);
+        localViewOrigins.Clear();
+        if (PlayerService.TryGetInstance(out PlayerTracker players))
+            players.CollectLocalViewPositions(localViewOrigins);
+
+        EvaluateFrom(camera, nearDistance, localViewOrigins);
+    }
+
+    internal void EvaluateFrom(Camera camera, float nearDistance, IReadOnlyList<Vector3> playerOrigins)
+    {
+        SetupGroup(camera);
 
         int frame = Time.frameCount;
 
@@ -158,12 +155,32 @@ public class EntityLodService : PRMonoBehaviourSingletonBase<EntityLodService>
                 continue;
             }
 
-            EntityLodLevel level = group.GetDistance(index) == 0
+            // CullingGroup visibility comes from the last cull. Use current positions for the near tier,
+            // so a nearby moving bot is not throttled because of an old frame or a backed-off camera.
+            EntityLodLevel level = IsNear(sphere, cameraPosition, nearDistance, playerOrigins)
                 ? EntityLodLevel.Full
                 : group.IsVisible(index) ? EntityLodLevel.Reduced : EntityLodLevel.Hidden;
 
             lod.SetLevel(level);
         }
+    }
+
+    private static bool IsNear(BoundingSphere sphere, Vector3 cameraPosition, float nearDistance,
+        IReadOnlyList<Vector3> playerOrigins)
+    {
+        if (nearDistance <= 0f)
+            return false;
+
+        float distance = nearDistance + sphere.radius;
+        float limit = distance * distance;
+        if ((sphere.position - cameraPosition).sqrMagnitude <= limit)
+            return true;
+
+        for (int i = 0; i < playerOrigins.Count; i++)
+            if ((sphere.position - playerOrigins[i]).sqrMagnitude <= limit)
+                return true;
+
+        return false;
     }
 
     protected override void UnRegisterEventsOnDestroy()
@@ -173,35 +190,24 @@ public class EntityLodService : PRMonoBehaviourSingletonBase<EntityLodService>
         base.UnRegisterEventsOnDestroy();
     }
 
-    private void SetupGroup(Camera camera, float nearDistance)
+    private void SetupGroup(Camera camera)
     {
         if (group == null)
         {
             group = new CullingGroup();
             group.SetBoundingSpheres(spheres);
             group.SetBoundingSphereCount(members.Count);
-
-            // Полосы — сразу у новой группы: сравнение ниже их не задало бы, совпади ближняя зона с начальным значением.
-            distanceBands[0] = nearDistance;
-            group.SetBoundingDistances(distanceBands);
         }
 
         if (viewer != camera)
         {
             viewer = camera;
             group.targetCamera = camera;
-            group.SetDistanceReferencePoint(camera.transform);
 
             // Сменилась камера — прежние ответы о видимости не про неё.
             int settle = Time.frameCount + 1;
             foreach (EntityLod lod in members)
                 lod.SettleFrame = settle;
-        }
-
-        if (!Mathf.Approximately(distanceBands[0], nearDistance))
-        {
-            distanceBands[0] = nearDistance;
-            group.SetBoundingDistances(distanceBands);
         }
     }
 

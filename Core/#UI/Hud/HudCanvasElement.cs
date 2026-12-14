@@ -1,18 +1,25 @@
 using UnityEngine;
+using UnityEngine.UI;
 
-/// <summary>
-/// Ставит экранный canvas постоянного интерфейса на учёт в <see cref="HudTracker"/>.
-/// </summary>
-/// <remarks>
-/// Обычный <see cref="MonoBehaviour"/>: компонент только гасит canvas и ни на что
-/// не подписывается, а регистрация в трекерах и сохранениях ему ни к чему.
-/// </remarks>
 [RequireComponent(typeof(Canvas))]
 public class HudCanvasElement : MonoBehaviour, IHudElement
 {
+    [SerializeField] private int hudLayer = HudTracker.MainLayer;
     private Canvas canvas;
+    private GraphicRaycaster raycaster;
+    private bool enableRaycasterOnShow;
 
-    /// <inheritdoc />
+    public int HudLayer => hudLayer;
+
+    public void SetLayer(int layer)
+    {
+        if (hudLayer == layer)
+            return;
+        hudLayer = layer;
+        if (canvas != null)
+            PRUnitySDK.Trackers.Hud.SetElementLayer(this, layer);
+    }
+
     public void SetHudVisible(bool isVisible)
     {
         if (canvas == null)
@@ -20,12 +27,27 @@ public class HudCanvasElement : MonoBehaviour, IHudElement
 
         if (canvas != null)
             canvas.enabled = isVisible;
+
+        // A disabled Canvas must not keep accepting clicks through its raycaster.
+        if (raycaster == null)
+            return;
+        if (!isVisible && raycaster.enabled)
+        {
+            enableRaycasterOnShow = true;
+            raycaster.enabled = false;
+        }
+        else if (isVisible && enableRaycasterOnShow)
+        {
+            raycaster.enabled = true;
+            enableRaycasterOnShow = false;
+        }
     }
 
     private void Awake()
     {
         canvas = GetComponent<Canvas>();
-        PRUnitySDK.Trackers.Hud.Register(this);
+        raycaster = GetComponent<GraphicRaycaster>();
+        PRUnitySDK.Trackers.Hud.Register(this, hudLayer);
     }
 
     private void OnDestroy()

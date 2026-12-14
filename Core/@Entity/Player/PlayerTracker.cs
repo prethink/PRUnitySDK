@@ -208,6 +208,11 @@ public partial class PlayerTracker : EntityTrackerBase<IPlayer>
     /// </summary>
     partial void ClearLocalPlayers();
 
+    internal void CollectLocalViewPositions(List<UnityEngine.Vector3> positions) =>
+        AppendLocalViewPositions(positions);
+
+    partial void AppendLocalViewPositions(List<UnityEngine.Vector3> positions);
+
     /// <summary>
     /// Удаляет игрока и освобождает его Player ID и локальный слот.
     /// </summary>
