@@ -51,49 +51,101 @@ public class PRModulePlatformCheckTests
     [Test]
     public void WebPlatformInPcBuildIsForeign()
     {
+        // Arrange
         PRModuleManifest web = Module("WEB", Web);
         PRModuleManifest steam = Module("STEAM", Pc, true);
 
-        CollectionAssert.AreEqual(new[] { "WEB" }, Foreign(BuildTarget.StandaloneWindows64, None, web, steam));
-        CollectionAssert.AreEqual(new[] { "WEB" }, Foreign(BuildTarget.Android, None, web, steam));
+        // Act
+        string[] windowsForeign = Foreign(BuildTarget.StandaloneWindows64, None, web, steam);
+
+        // Assert
+        CollectionAssert.AreEqual(new[] { "WEB" }, windowsForeign);
+
+        // Act
+        string[] androidForeign = Foreign(BuildTarget.Android, None, web, steam);
+
+        // Assert
+        CollectionAssert.AreEqual(new[] { "WEB" }, androidForeign);
     }
 
     [Test]
     public void WebPlatformInWebBuildIsFine()
     {
-        CollectionAssert.IsEmpty(Foreign(BuildTarget.WebGL, None, Module("WEB", Web)));
+        // Arrange
+        PRModuleManifest web = Module("WEB", Web);
+
+        // Act
+        string[] foreign = Foreign(BuildTarget.WebGL, None, web);
+
+        // Assert
+        CollectionAssert.IsEmpty(foreign);
     }
 
     [Test]
     public void NativeIntegrationInWebBuildIsFine()
     {
-        // Её код обёрнут в символ платформы и в чужую сборку не попадает.
-        CollectionAssert.IsEmpty(Foreign(BuildTarget.WebGL, None, Module("STEAM", Pc, true), Module("WEB", Web)));
+        // Arrange
+        // Код Steam закрыт символом платформы и в веб-сборку не попадёт.
+        PRModuleManifest steam = Module("STEAM", Pc, true);
+        PRModuleManifest web = Module("WEB", Web);
+
+        // Act
+        string[] foreign = Foreign(BuildTarget.WebGL, None, steam, web);
+
+        // Assert
+        CollectionAssert.IsEmpty(foreign);
     }
 
     [Test]
     public void NativeIntegrationWithoutPlatformGuardIsForeign()
     {
-        CollectionAssert.AreEqual(new[] { "PC" }, Foreign(BuildTarget.WebGL, None, Module("PC", Pc)));
+        // Arrange
+        PRModuleManifest pc = Module("PC", Pc);
+
+        // Act
+        string[] foreign = Foreign(BuildTarget.WebGL, None, pc);
+
+        // Assert
+        CollectionAssert.AreEqual(new[] { "PC" }, foreign);
     }
 
     [Test]
     public void DisabledIntegrationIsFine()
     {
-        CollectionAssert.IsEmpty(Foreign(BuildTarget.StandaloneWindows64, new[] { "WEB" }, Module("WEB", Web)));
+        // Arrange
+        string[] disabled = { "WEB" };
+        PRModuleManifest web = Module("WEB", Web);
+
+        // Act
+        string[] foreign = Foreign(BuildTarget.StandaloneWindows64, disabled, web);
+
+        // Assert
+        CollectionAssert.IsEmpty(foreign);
     }
 
     [Test]
     public void ModuleWithoutPlatformIsFine()
     {
-        CollectionAssert.IsEmpty(Foreign(BuildTarget.StandaloneWindows64, None, Module("ANY", string.Empty)));
+        // Arrange
+        PRModuleManifest any = Module("ANY", string.Empty);
+
+        // Act
+        string[] foreign = Foreign(BuildTarget.StandaloneWindows64, None, any);
+
+        // Assert
+        CollectionAssert.IsEmpty(foreign);
     }
 
     [Test]
     public void MessageNamesModulePlatformAndTarget()
     {
-        string message = PRModulePlatformCheck.Describe(Module("WEB", Web), BuildTarget.StandaloneWindows64);
+        // Arrange
+        PRModuleManifest web = Module("WEB", Web);
 
+        // Act
+        string message = PRModulePlatformCheck.Describe(web, BuildTarget.StandaloneWindows64);
+
+        // Assert
         StringAssert.Contains("WEB", message);
         StringAssert.Contains(Web, message);
         StringAssert.Contains(BuildTarget.StandaloneWindows64.ToString(), message);
@@ -106,26 +158,57 @@ public class PRModulePlatformCheckTests
     [Test]
     public void DisabledModulesComeFromTheSymbolsOfThatPlatform()
     {
+        // Arrange
         const string webSymbols = "SOME_DEFINE;PRSDK_DISABLE_STEAM; PRSDK_DISABLE_RUSTORE ;PRSDK_TESTS";
         const string pcSymbols = "PRSDK_DISABLE_WEB;PRSDK_TESTS";
 
-        CollectionAssert.AreEquivalent(new[] { "STEAM", "RUSTORE" }, PRModuleDefines.ParseDisabledIds(webSymbols));
-        CollectionAssert.AreEquivalent(new[] { "WEB" }, PRModuleDefines.ParseDisabledIds(pcSymbols));
-        CollectionAssert.IsEmpty(PRModuleDefines.ParseDisabledIds(null));
+        // Act
+        var disabledOnWeb = PRModuleDefines.ParseDisabledIds(webSymbols);
 
+        // Assert
+        CollectionAssert.AreEquivalent(new[] { "STEAM", "RUSTORE" }, disabledOnWeb);
+
+        // Act
+        var disabledOnPc = PRModuleDefines.ParseDisabledIds(pcSymbols);
+
+        // Assert
+        CollectionAssert.AreEquivalent(new[] { "WEB" }, disabledOnPc);
+
+        // Act
+        var disabledWithoutSymbols = PRModuleDefines.ParseDisabledIds(null);
+
+        // Assert
+        CollectionAssert.IsEmpty(disabledWithoutSymbols);
+
+        // Arrange
         PRModuleManifest web = Module("WEB", Web);
 
-        // Сборка под PC: площадка отключена в символах PC — сборку не останавливает, даже если в символах WebGL включена.
-        CollectionAssert.IsEmpty(Foreign(BuildTarget.StandaloneWindows64, PRModuleDefines.ParseDisabledIds(pcSymbols), web));
-        CollectionAssert.AreEqual(new[] { "WEB" },
-            Foreign(BuildTarget.StandaloneWindows64, PRModuleDefines.ParseDisabledIds(webSymbols), web));
+        // Act
+        string[] foreignWithPcSymbols =
+            Foreign(BuildTarget.StandaloneWindows64, PRModuleDefines.ParseDisabledIds(pcSymbols), web);
+
+        // Assert
+        CollectionAssert.IsEmpty(foreignWithPcSymbols);
+
+        // Act
+        string[] foreignWithWebSymbols =
+            Foreign(BuildTarget.StandaloneWindows64, PRModuleDefines.ParseDisabledIds(webSymbols), web);
+
+        // Assert
+        CollectionAssert.AreEqual(new[] { "WEB" }, foreignWithWebSymbols);
     }
 
     [Test]
     public void ActivePlatformSymbolsMatchSelectedGroup()
     {
-        CollectionAssert.AreEquivalent(PRModuleDefines.ReadDisabledIds(),
-            PRModuleDefines.ReadDisabledIds(EditorUserBuildSettings.activeBuildTarget));
+        // Arrange
+        var activeSymbols = PRModuleDefines.ReadDisabledIds();
+
+        // Act
+        var selectedGroupSymbols = PRModuleDefines.ReadDisabledIds(EditorUserBuildSettings.activeBuildTarget);
+
+        // Assert
+        CollectionAssert.AreEquivalent(activeSymbols, selectedGroupSymbols);
     }
 
     private static readonly Regex PlatformSymbol = new(@"(?<!!\s*)\bUNITY_(ANDROID|IOS|STANDALONE\w*)\b");
@@ -176,6 +259,7 @@ public class PRModulePlatformCheckTests
     [Test]
     public void ConnectionOutsidePlatformConditionIsFound()
     {
+        // Arrange
         const string leaking =
             "#if !PRSDK_DISABLE_X\n" +
             "#if UNITY_ANDROID\n" +
@@ -188,8 +272,10 @@ public class PRModulePlatformCheckTests
             "}\n" +
             "#endif\n";
 
+        // Act
         List<string> found = UnguardedConnections(leaking);
 
+        // Assert
         Assert.AreEqual(1, found.Count, string.Join("; ", found));
         StringAssert.StartsWith("7:", found[0]);
     }
@@ -197,6 +283,7 @@ public class PRModulePlatformCheckTests
     [Test]
     public void ConnectionInsidePlatformConditionIsFine()
     {
+        // Arrange
         const string guarded =
             "#if !PRSDK_DISABLE_X\n" +
             "#if UNITY_STANDALONE_WIN || UNITY_STANDALONE_LINUX\n" +
@@ -211,7 +298,11 @@ public class PRModulePlatformCheckTests
             "#endif\n" +
             "#endif\n";
 
-        CollectionAssert.IsEmpty(UnguardedConnections(guarded));
+        // Act
+        List<string> found = UnguardedConnections(guarded);
+
+        // Assert
+        CollectionAssert.IsEmpty(found);
     }
 
     [TestCase("#if UNITY_ANDROID\n#else\n[OverrideProperty(typeof(IAdManager), 4)]\n#endif\n", TestName = "ElseBranchIsNotAGuard")]
@@ -221,13 +312,24 @@ public class PRModulePlatformCheckTests
     [TestCase("#if UNITY_EDITOR\n#elif UNITY_WEBGL\n[OverrideBootstrap]\n#endif\n", TestName = "ElifOtherPlatformIsNotAGuard")]
     public void ConnectionWithoutPlatformGuardIsFound(string text)
     {
-        Assert.AreEqual(1, UnguardedConnections(text).Count);
+        // Act
+        List<string> found = UnguardedConnections(text);
+
+        // Assert
+        Assert.AreEqual(1, found.Count);
     }
 
     [Test]
     public void CommentedConnectionIsIgnored()
     {
-        CollectionAssert.IsEmpty(UnguardedConnections("// [OverrideProperty(typeof(IAdManager), 4)]\n"));
+        // Arrange
+        const string commented = "// [OverrideProperty(typeof(IAdManager), 4)]\n";
+
+        // Act
+        List<string> found = UnguardedConnections(commented);
+
+        // Assert
+        CollectionAssert.IsEmpty(found);
     }
 
     /// <summary>
@@ -242,16 +344,25 @@ public class PRModulePlatformCheckTests
     [Test]
     public void CodeOnlyOnPlatformIsTrueForTheScripts()
     {
+        // Act
         List<PRModuleInfo> marked = PRModuleCatalog.Load().Where(module => module.Manifest.CodeOnlyOnPlatform).ToList();
+
+        // Assert
         Assert.IsNotEmpty(marked, "В проекте нет интеграций с отметкой.");
 
+        // Arrange
         var violations = new List<string>();
         int checkedConnections = 0;
 
         foreach (PRModuleInfo module in marked)
         {
-            Assert.IsNotEmpty(module.Scripts, $"{module.Id}: у модуля не найдено скриптов.");
+            // Arrange
+            var scripts = module.Scripts;
 
+            // Assert
+            Assert.IsNotEmpty(scripts, $"{module.Id}: у модуля не найдено скриптов.");
+
+            // Act
             foreach (string script in module.Scripts.Where(path => !path.Contains("/Editor/")))
             {
                 string text = File.ReadAllText(script);
@@ -262,6 +373,7 @@ public class PRModulePlatformCheckTests
             }
         }
 
+        // Assert
         Assert.Greater(checkedConnections, 0, "Проверка ничего не нашла: в помеченных интеграциях нет ни одного подключения.");
         CollectionAssert.IsEmpty(violations, "Подключения вне условия с символом платформы.");
     }
@@ -273,24 +385,34 @@ public class PRModulePlatformCheckTests
     [Test]
     public void RealIntegrationsAreMarkedByPlatform()
     {
+        // Act
         List<PRModuleManifest> integrations = PRModuleCatalog.Load()
             .Select(module => module.Manifest)
             .Where(manifest => manifest.Platform.Length > 0)
             .ToList();
 
+        // Assert
         Assert.IsNotEmpty(integrations, "В проекте нет интеграций с платформой.");
 
         foreach (PRModuleManifest manifest in integrations)
         {
+            // Act
             bool web = manifest.SupportsPlatform(BuildTarget.WebGL);
 
             if (web)
             {
+                // Assert
                 Assert.IsFalse(manifest.CodeOnlyOnPlatform, $"{manifest.Id}: веб-площадка не обёрнута в символ платформы.");
-                CollectionAssert.Contains(Foreign(BuildTarget.StandaloneWindows64, None, manifest), manifest.Id);
+
+                // Act
+                string[] foreign = Foreign(BuildTarget.StandaloneWindows64, None, manifest);
+
+                // Assert
+                CollectionAssert.Contains(foreign, manifest.Id);
             }
             else
             {
+                // Assert
                 Assert.IsTrue(manifest.CodeOnlyOnPlatform,
                     $"{manifest.Id}: нативная интеграция без отметки «код только под свою платформу» — сборка WebGL с ней будет остановлена.");
             }

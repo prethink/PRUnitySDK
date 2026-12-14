@@ -48,15 +48,22 @@ public class EntityLodListenerTests
     [Test]
     public void NestedLod_OnlyNearestNotifies()
     {
+        // Arrange
         outer.RefreshListeners();
         inner.RefreshListeners();
         outer.RefreshListeners();
         listener.Calls = 0;
 
+        // Act
         SetLevel(outer, EntityLodLevel.Hidden);
+
+        // Assert
         Assert.That(listener.Calls, Is.Zero, "внешняя детализация не зовёт слушателя вложенной сущности");
 
+        // Act
         SetLevel(inner, EntityLodLevel.Reduced);
+
+        // Assert
         Assert.That(listener.Calls, Is.EqualTo(1));
         Assert.That(listener.LastLod, Is.SameAs(inner));
     }
@@ -64,32 +71,45 @@ public class EntityLodListenerTests
     [Test]
     public void MovedListener_FollowsNewLod_AndGetsItsLevel()
     {
+        // Arrange
         inner.RefreshListeners();
         SetLevel(other, EntityLodLevel.Hidden);
 
         listener.transform.SetParent(other.transform);
+
+        // Act
         EntityLod.Resubscribe(listener, listener);
 
+        // Assert
         Assert.That(listener.LastLod, Is.SameAs(other), "при переподписке слушатель сразу узнаёт уровень новой сущности");
         Assert.That(listener.LastLevel, Is.EqualTo(EntityLodLevel.Hidden));
 
+        // Act
         listener.Calls = 0;
         SetLevel(inner, EntityLodLevel.Reduced);
+
+        // Assert
         Assert.That(listener.Calls, Is.Zero, "прежняя сущность его больше не зовёт");
 
+        // Act
         SetLevel(other, EntityLodLevel.Full);
+
+        // Assert
         Assert.That(listener.Calls, Is.EqualTo(1));
     }
 
     [Test]
     public void Unsubscribed_NotNotified()
     {
+        // Arrange
         inner.RefreshListeners();
         EntityLod.Unsubscribe(listener);
         listener.Calls = 0;
 
+        // Act
         SetLevel(inner, EntityLodLevel.Hidden);
 
+        // Assert
         Assert.That(listener.Calls, Is.Zero);
     }
 

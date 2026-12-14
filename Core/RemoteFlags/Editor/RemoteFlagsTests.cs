@@ -51,28 +51,44 @@ public class RemoteFlagsTests
     [Test]
     public void Int_TrimmedAndSigned()
     {
-        Assert.AreEqual(7, flags.GetInt("int"));
+        // Act
+        var actual = flags.GetInt("int");
+
+        // Assert
+        Assert.AreEqual(7, actual);
         Assert.AreEqual(-3, flags.GetInt("negative"));
     }
 
     [Test]
     public void Int_FractionIsNotInt_Fallback()
     {
-        Assert.IsFalse(flags.TryGetInt("not_int", out _));
+        // Act
+        var actual = flags.TryGetInt("not_int", out _);
+
+        // Assert
+        Assert.IsFalse(actual);
         Assert.AreEqual(42, flags.GetInt("not_int", 42));
     }
 
     [Test]
     public void Float_DotAndComma()
     {
-        Assert.AreEqual(0.5f, flags.GetFloat("float_dot"));
+        // Act
+        var actual = flags.GetFloat("float_dot");
+
+        // Assert
+        Assert.AreEqual(0.5f, actual);
         Assert.AreEqual(0.5f, flags.GetFloat("float_comma"));
     }
 
     [Test]
     public void Bool_WordsAndDigits()
     {
-        Assert.IsTrue(flags.GetBool("bool_word"));
+        // Act
+        var actual = flags.GetBool("bool_word");
+
+        // Assert
+        Assert.IsTrue(actual);
         Assert.IsTrue(flags.TryGetBool("bool_digit", out bool digit));
         Assert.IsFalse(digit);
         Assert.IsTrue(flags.GetBool("bool_yes"));
@@ -82,14 +98,22 @@ public class RemoteFlagsTests
     [Test]
     public void Enum_CaseInsensitive()
     {
-        Assert.AreEqual(Mode.Hard, flags.GetEnum("mode", Mode.Easy));
+        // Act
+        var actual = flags.GetEnum("mode", Mode.Easy);
+
+        // Assert
+        Assert.AreEqual(Mode.Hard, actual);
         Assert.AreEqual(Mode.Easy, flags.GetEnum("text", Mode.Easy));
     }
 
     [Test]
     public void Missing_ReturnsFallback()
     {
-        Assert.AreEqual("none", flags.GetString("missing", "none"));
+        // Act
+        var actual = flags.GetString("missing", "none");
+
+        // Assert
+        Assert.AreEqual("none", actual);
         Assert.AreEqual(5, flags.GetInt("missing", 5));
         Assert.IsTrue(flags.GetBool("missing", true));
     }

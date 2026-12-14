@@ -42,16 +42,22 @@ public class EntityInstanceLifeTests
     [Test]
     public void InactiveObject_KeepsRecordSetBeforeAwake()
     {
+        // Arrange
         EntityInstanceData record = EntityInstanceData.Create(Definition);
         EntityInstanceTestEntity entity = Add(Definition, active: false);
 
+        // Act
         // Объект создан выключенным: Awake ещё не было, запись ставится следом за созданием.
         EntityInstanceSpawn.Create(record, () => entity);
+
+        // Assert
         Assert.AreSame(record, entity.Instance);
 
+        // Act
         // Объект включили: Awake не должен заменить запись новой.
         entity.AwakeForTest(metadata);
 
+        // Assert
         Assert.AreSame(record, entity.Instance);
         Assert.AreSame(record, entity.InstanceSeenByInitialization);
     }
@@ -59,10 +65,12 @@ public class EntityInstanceLifeTests
     [Test]
     public void NestedEntityOfSameDefinition_DoesNotTakeRecord()
     {
+        // Arrange
         EntityInstanceData record = EntityInstanceData.Create(Definition);
         EntityInstanceTestEntity outer = Add(Definition);
         EntityInstanceTestEntity inner = Add(Definition, parent: outer.transform);
 
+        // Act
         EntityInstanceSpawn.Create(record, () =>
         {
             // Вложенная сущность просыпается раньше внешней.
@@ -71,6 +79,7 @@ public class EntityInstanceLifeTests
             return outer;
         });
 
+        // Assert
         Assert.AreSame(record, outer.Instance);
         Assert.AreSame(record, outer.InstanceSeenByInitialization);
         Assert.AreNotSame(record, inner.Instance);
@@ -80,6 +89,7 @@ public class EntityInstanceLifeTests
     [Test]
     public void ShownFromPoolAgain_GetsNewRecord()
     {
+        // Arrange
         EntityInstanceData record = EntityInstanceData.Create(Definition);
         EntityInstanceTestEntity entity = Add(Definition);
 
@@ -89,8 +99,10 @@ public class EntityInstanceLifeTests
             return entity;
         });
 
+        // Act
         entity.ShowFromPoolForTest();
 
+        // Assert
         Assert.AreNotSame(record, entity.Instance);
         Assert.AreNotEqual(record.InstanceId, entity.Instance.InstanceId);
     }
@@ -98,16 +110,19 @@ public class EntityInstanceLifeTests
     [Test]
     public void ShownFromPoolWithRecord_GetsThatRecordBeforeInitialization()
     {
+        // Arrange
         EntityInstanceData saved = EntityInstanceData.Create(Definition);
         EntityInstanceTestEntity entity = Add(Definition);
         entity.AwakeForTest(metadata);
 
+        // Act
         EntityInstanceSpawn.Create(saved, () =>
         {
             entity.ShowFromPoolForTest();
             return entity;
         });
 
+        // Assert
         Assert.AreSame(saved, entity.Instance);
         Assert.AreSame(saved, entity.InstanceSeenByInitialization);
     }
@@ -115,6 +130,7 @@ public class EntityInstanceLifeTests
     [Test]
     public void InstanceAlreadyOnScene_IsNotCreatedAgain()
     {
+        // Arrange
         LogAssert.ignoreFailingMessages = true;
 
         EntityInstanceData record = EntityInstanceData.Create(Definition);
@@ -130,12 +146,14 @@ public class EntityInstanceLifeTests
 
         bool factoryCalled = false;
 
+        // Act
         EntityInstanceTestEntity second = EntityInstanceSpawn.Create(record, () =>
         {
             factoryCalled = true;
             return Add(Definition);
         });
 
+        // Assert
         Assert.IsNull(second);
         Assert.IsFalse(factoryCalled);
         Assert.AreSame(record, owner.Instance);
@@ -144,13 +162,16 @@ public class EntityInstanceLifeTests
     [Test]
     public void EntityOfAnotherDefinition_DoesNotGetRecord()
     {
+        // Arrange
         LogAssert.ignoreFailingMessages = true;
 
         EntityInstanceData record = EntityInstanceData.Create(Definition);
         EntityInstanceTestEntity pet = Add("pet", active: false);
 
+        // Act
         EntityInstanceTestEntity returned = EntityInstanceSpawn.Create(record, () => pet);
 
+        // Assert
         Assert.AreSame(pet, returned);
         Assert.AreNotSame(record, pet.Instance);
     }

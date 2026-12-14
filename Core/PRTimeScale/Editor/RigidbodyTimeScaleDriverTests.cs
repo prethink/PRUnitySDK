@@ -48,6 +48,7 @@ public class RigidbodyTimeScaleDriverTests
     [TestCase(true, 2.5f)]
     public void FreezeAfterSlowdown_ThawsLikeDirectScaleChange(bool scaleVelocityOnChange, float expected)
     {
+        // Arrange
         Setup(scaleVelocityOnChange);
         body.velocity = Vector3.forward * 10f;
 
@@ -55,15 +56,21 @@ public class RigidbodyTimeScaleDriverTests
         driver.ApplyScaleChange();
 
         var freeze = timeScale.AddModifier(0f, TimeLayer.Enemy);
+
+        // Act
         driver.ApplyScaleChange();
+
+        // Assert
         Assert.IsTrue(driver.IsFrozen);
         Assert.AreEqual(0f, body.velocity.magnitude, 1e-4f);
 
+        // Act
         timeScale.RemoveModifier(freeze);
         timeScale.RemoveModifier(slow);
         timeScale.AddModifier(0.25f, TimeLayer.Enemy);
         driver.ApplyScaleChange();
 
+        // Assert
         // Как прямая смена 0.5 → 0.25: без пересчёта скорость прежняя, с пересчётом вдвое меньше той, что была при 0.5.
         Assert.IsFalse(driver.IsFrozen);
         Assert.AreEqual(expected, body.velocity.z, 1e-4f);
@@ -72,6 +79,7 @@ public class RigidbodyTimeScaleDriverTests
     [Test]
     public void PushWhileFrozen_WithoutRescale_AddsInNewTempo()
     {
+        // Arrange
         Setup(scaleVelocityOnChange: false);
         body.velocity = Vector3.forward * 10f;
 
@@ -81,8 +89,11 @@ public class RigidbodyTimeScaleDriverTests
 
         timeScale.RemoveModifier(freeze);
         timeScale.AddModifier(0.5f, TimeLayer.Enemy);
+
+        // Act
         driver.ApplyScaleChange();
 
+        // Assert
         // Скорость, с которой замерло, возвращается как есть; толчок за время заморозки — в новом темпе.
         Assert.AreEqual(10f, body.velocity.z, 1e-4f);
         Assert.AreEqual(2f, body.velocity.y, 1e-4f);
@@ -91,6 +102,7 @@ public class RigidbodyTimeScaleDriverTests
     [Test]
     public void SetScaledVelocityWhileFrozen_ReplacesKeptVelocity()
     {
+        // Arrange
         Setup(scaleVelocityOnChange: false);
         body.velocity = Vector3.forward * 10f;
 
@@ -99,21 +111,28 @@ public class RigidbodyTimeScaleDriverTests
         driver.SetScaledVelocity(Vector3.up * 4f);
 
         timeScale.RemoveModifier(freeze);
+
+        // Act
         driver.ApplyScaleChange();
 
+        // Assert
         Assert.AreEqual(Vector3.up * 4f, body.velocity);
     }
 
     [Test]
     public void DisabledDriver_IgnoresScaleChangeEvent()
     {
+        // Arrange
         Setup(scaleVelocityOnChange: true);
         driver.enabled = false;
         body.velocity = Vector3.forward * 10f;
 
         timeScale.AddModifier(0f, TimeLayer.Enemy);
+
+        // Act
         driver.OnPRTimeScaleChange(TimeLayer.Enemy);
 
+        // Assert
         // Тело в пуле не фиксируется и скорость ему не пишется: масштаб драйвер возьмёт при включении.
         Assert.IsFalse(driver.IsFrozen);
         Assert.AreEqual(RigidbodyConstraints.None, body.constraints);
@@ -124,6 +143,7 @@ public class RigidbodyTimeScaleDriverTests
     [TestCase(true, 3.5f)]
     public void PoolReuse_SpawnedWhileFrozen_GetsSpawnVelocityAfterThaw(bool scaleVelocityOnChange, float expected)
     {
+        // Arrange
         Setup(scaleVelocityOnChange);
         Call("OnEnable");
         body.velocity = Vector3.forward * 10f;
@@ -132,24 +152,37 @@ public class RigidbodyTimeScaleDriverTests
 
         // Ушёл в пул посреди заморозки: тело отпущено, скорость прошлой жизни забыта.
         driver.enabled = false;
+
+        // Act
         Call("OnDisable");
+
+        // Assert
         Assert.AreEqual(RigidbodyConstraints.None, body.constraints);
+
+        // Act
         driver.OnPRTimeScaleChange(TimeLayer.Enemy);
 
         // Код появления задал скорость и включил объект — заморозка ещё идёт.
         body.velocity = Vector3.forward * 7f;
         driver.enabled = true;
         Call("OnEnable");
+
+        // Assert
         Assert.IsTrue(driver.IsFrozen);
         Assert.AreEqual(RigidbodyConstraints.FreezeAll, body.constraints);
 
+        // Act
         Call("PRFixedUpdate");
+
+        // Assert
         Assert.AreEqual(0f, body.velocity.magnitude, 1e-4f);
 
+        // Act
         timeScale.RemoveModifier(freeze);
         timeScale.AddModifier(0.5f, TimeLayer.Enemy);
         driver.ApplyScaleChange();
 
+        // Assert
         // Без пересчёта скорость появления возвращается как есть, с пересчётом — в новом темпе.
         Assert.AreEqual(RigidbodyConstraints.None, body.constraints);
         Assert.AreEqual(expected, body.velocity.z, 1e-4f);
@@ -158,6 +191,7 @@ public class RigidbodyTimeScaleDriverTests
     [Test]
     public void DisabledDriver_SetTimeLayersUnderFreeze_LeavesBodyAlone()
     {
+        // Arrange
         Setup(scaleVelocityOnChange: true);
         driver.SetTimeLayers(TimeLayer.World);
         driver.enabled = false;
@@ -165,8 +199,11 @@ public class RigidbodyTimeScaleDriverTests
 
         // Объект в пуле готовят к выдаче: слои задали, а для них идёт заморозка.
         timeScale.AddModifier(0f, TimeLayer.Enemy);
+
+        // Act
         driver.SetTimeLayers(TimeLayer.Enemy);
 
+        // Assert
         Assert.IsFalse(driver.IsFrozen);
         Assert.AreEqual(RigidbodyConstraints.None, body.constraints);
         Assert.AreEqual(10f, body.velocity.z, 1e-4f);
@@ -175,6 +212,7 @@ public class RigidbodyTimeScaleDriverTests
     [Test]
     public void PoolReuse_ThawedWhileInPool_KeepsSpawnVelocity()
     {
+        // Arrange
         Setup(scaleVelocityOnChange: true);
         Call("OnEnable");
         var freeze = timeScale.AddModifier(0f, TimeLayer.Enemy);
@@ -190,8 +228,11 @@ public class RigidbodyTimeScaleDriverTests
 
         body.velocity = Vector3.forward * 7f;
         driver.enabled = true;
+
+        // Act
         Call("OnEnable");
 
+        // Assert
         // Включённый берёт текущий темп как новый: скорость появления не затёрта и не пересчитана.
         Assert.IsFalse(driver.IsFrozen);
         Assert.AreEqual(RigidbodyConstraints.None, body.constraints);

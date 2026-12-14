@@ -49,23 +49,31 @@ public class EventBusSubscriptionTests
     [Test]
     public void Raise_DeliversInSubscriptionOrder()
     {
+        // Arrange
         Subscribe("a");
         Subscribe("b");
         Subscribe("c");
 
+        // Act
         Raise();
 
+        // Assert
         CollectionAssert.AreEqual(new[] { "a", "b", "c" }, log);
     }
 
     [Test]
     public void Subscribe_SameInstanceTwice_IsIgnored()
     {
+        // Act
         Recorder a = Subscribe("a");
 
+        // Assert
         Assert.IsFalse(EventBus.Subscribe(a));
+
+        // Act
         Raise();
 
+        // Assert
         CollectionAssert.AreEqual(new[] { "a" }, log);
         Assert.AreEqual(1, EventBus.GetSubscriberCount<IEventBusTestEvent>());
     }
@@ -73,17 +81,22 @@ public class EventBusSubscriptionTests
     [Test]
     public void Unsubscribe_StopsDelivery_AndKeepsOrderOfOthers()
     {
+        // Act
         Subscribe("a");
         Recorder b = Subscribe("b");
         Subscribe("c");
         Recorder d = Subscribe("d");
         Subscribe("e");
 
+        // Assert
         Assert.IsTrue(EventBus.Unsubscribe(b));
         Assert.IsTrue(EventBus.Unsubscribe(d));
         Assert.IsFalse(EventBus.Unsubscribe(d), "Повторная отписка не должна находить подписчика.");
+
+        // Act
         Raise();
 
+        // Assert
         CollectionAssert.AreEqual(new[] { "a", "c", "e" }, log);
         Assert.AreEqual(3, EventBus.GetSubscriberCount<IEventBusTestEvent>());
     }
@@ -91,17 +104,24 @@ public class EventBusSubscriptionTests
     [Test]
     public void Resubscribe_BeforeNextRaise_DeliversOnce()
     {
+        // Arrange
         Subscribe("a");
         Recorder b = Subscribe("b");
         Raise();
         log.Clear();
 
+        // Act
         // Отписка откладывает вычёркивание из списка до пересборки - повторная подписка
         // в этом окне не должна задвоить запись.
         EventBus.Unsubscribe(b);
+
+        // Assert
         Assert.IsTrue(EventBus.Subscribe(b));
+
+        // Act
         Raise();
 
+        // Assert
         CollectionAssert.AreEqual(new[] { "a", "b" }, log);
         Assert.AreEqual(2, EventBus.GetSubscriberCount<IEventBusTestEvent>());
     }
@@ -109,6 +129,7 @@ public class EventBusSubscriptionTests
     [Test]
     public void Resubscribe_AfterRaise_MovesToEnd()
     {
+        // Arrange
         Recorder a = Subscribe("a");
         Subscribe("b");
 
@@ -117,21 +138,28 @@ public class EventBusSubscriptionTests
         log.Clear();
 
         EventBus.Subscribe(a);
+
+        // Act
         Raise();
 
+        // Assert
         CollectionAssert.AreEqual(new[] { "b", "a" }, log);
     }
 
     [Test]
     public void DestroyedUnitySubscriber_IsSkipped_AndDropped()
     {
+        // Arrange
         Subscribe("a");
         TestAsset asset = SubscribeAsset("asset");
         Subscribe("c");
 
         UnityEngine.Object.DestroyImmediate(asset);
+
+        // Act
         Raise();
 
+        // Assert
         CollectionAssert.AreEqual(new[] { "a", "c" }, log);
         Assert.AreEqual(2, EventBus.GetSubscriberCount<IEventBusTestEvent>());
     }
@@ -139,9 +167,13 @@ public class EventBusSubscriptionTests
     [Test]
     public void Subscribe_DestroyedUnityObject_IsRejected()
     {
+        // Arrange
         var asset = ScriptableObject.CreateInstance<TestAsset>();
+
+        // Act
         UnityEngine.Object.DestroyImmediate(asset);
 
+        // Assert
         // Шина пишет предупреждение - Test Runner его не считает провалом.
         Assert.IsFalse(EventBus.Subscribe(asset));
         Assert.AreEqual(0, EventBus.GetSubscriberCount<IEventBusTestEvent>());
@@ -150,22 +182,30 @@ public class EventBusSubscriptionTests
     [Test]
     public void UnsubscribeDuringRaise_TakesEffectFromNextRaise()
     {
+        // Arrange
         Recorder b = null;
         Subscribe("a", () => EventBus.Unsubscribe(b));
         b = Subscribe("b");
 
+        // Act
         Raise();
+
+        // Assert
         Assert.AreEqual(new[] { "a", "b" }, log.ToArray(),
             "Публикация идёт по снимку: отписанный в ней подписчик ещё получает это событие.");
 
+        // Act
         log.Clear();
         Raise();
+
+        // Assert
         CollectionAssert.AreEqual(new[] { "a" }, log);
     }
 
     [Test]
     public void SubscribeDuringRaise_TakesEffectFromNextRaise()
     {
+        // Arrange
         var late = new Recorder("late", log, null);
         Subscribe("a", () =>
         {
@@ -173,31 +213,44 @@ public class EventBusSubscriptionTests
                 created.Add(late);
         });
 
+        // Act
         Raise();
+
+        // Assert
         CollectionAssert.AreEqual(new[] { "a" }, log);
 
+        // Act
         log.Clear();
         Raise();
+
+        // Assert
         CollectionAssert.AreEqual(new[] { "a", "late" }, log);
     }
 
     [Test]
     public void ManySubscribers_SubscribeAndUnsubscribeAll()
     {
+        // Arrange
         const int count = 3000;
         var recorders = new List<Recorder>(count);
 
         for (var i = 0; i < count; i++)
             recorders.Add(Subscribe(i.ToString()));
 
-        Assert.AreEqual(count, EventBus.GetSubscriberCount<IEventBusTestEvent>());
+        // Act
+        var actual = EventBus.GetSubscriberCount<IEventBusTestEvent>();
 
+        // Assert
+        Assert.AreEqual(count, actual);
+
+        // Act
         // Отписываем каждого второго - оставшиеся должны идти в исходном порядке.
         for (var i = 0; i < count; i += 2)
             EventBus.Unsubscribe(recorders[i]);
 
         Raise();
 
+        // Assert
         Assert.AreEqual(count / 2, log.Count);
         for (var i = 0; i < log.Count; i++)
             Assert.AreEqual((i * 2 + 1).ToString(), log[i]);

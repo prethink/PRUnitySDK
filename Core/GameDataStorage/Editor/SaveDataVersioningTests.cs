@@ -51,16 +51,23 @@ public class SaveDataVersioningTests
     [Test]
     public void SaveWithoutVersionIsVersionZero()
     {
-        Assert.AreEqual(0, SaveDataVersioning.ReadVersion(JObject.Parse("{\"SaveId\":\"a\"}")));
+        // Act
+        var actual = SaveDataVersioning.ReadVersion(JObject.Parse("{\"SaveId\":\"a\"}"));
+
+        // Assert
+        Assert.AreEqual(0, actual);
     }
 
     [Test]
     public void SameVersionIsLeftUntouched()
     {
+        // Arrange
         JObject save = JObject.Parse("{\"Version\":2}");
 
+        // Act
         bool kept = SaveDataVersioning.Upgrade(save, 2, SaveVersionMismatchAction.Convert, Steps(new MarkMigration(1)));
 
+        // Assert
         Assert.IsTrue(kept);
         Assert.IsNull(save["Marks"]);
     }
@@ -68,11 +75,14 @@ public class SaveDataVersioningTests
     [Test]
     public void ConvertRunsStepsInOrderAndSetsVersion()
     {
+        // Arrange
         JObject save = JObject.Parse("{}");
 
+        // Act
         bool kept = SaveDataVersioning.Upgrade(save, 3, SaveVersionMismatchAction.Convert,
             Steps(new MarkMigration(2), new MarkMigration(0)));
 
+        // Assert
         Assert.IsTrue(kept);
         CollectionAssert.AreEqual(new[] { 0, 2 }, save["Marks"].ToObject<int[]>());
         Assert.AreEqual(3, SaveDataVersioning.ReadVersion(save));
@@ -81,18 +91,28 @@ public class SaveDataVersioningTests
     [Test]
     public void ConvertWithoutStepsOnlyRaisesVersion()
     {
+        // Arrange
         JObject save = JObject.Parse("{\"Version\":1}");
 
-        Assert.IsTrue(SaveDataVersioning.Upgrade(save, 4, SaveVersionMismatchAction.Convert, Steps()));
+        // Act
+        var actual = SaveDataVersioning.Upgrade(save, 4, SaveVersionMismatchAction.Convert, Steps());
+
+        // Assert
+        Assert.IsTrue(actual);
         Assert.AreEqual(4, SaveDataVersioning.ReadVersion(save));
     }
 
     [Test]
     public void FailedStepDiscardsSave()
     {
+        // Arrange
         LogAssert.Expect(LogType.Error, new Regex("FailingMigration"));
 
-        Assert.IsFalse(SaveDataVersioning.Upgrade(JObject.Parse("{}"), 1, SaveVersionMismatchAction.Convert, Steps(new FailingMigration())));
+        // Act
+        var actual = SaveDataVersioning.Upgrade(JObject.Parse("{}"), 1, SaveVersionMismatchAction.Convert, Steps(new FailingMigration()));
+
+        // Assert
+        Assert.IsFalse(actual);
     }
 
     /// <remarks>
@@ -102,19 +122,32 @@ public class SaveDataVersioningTests
     [Test]
     public void FailedStepIsToldApartFromStartNew()
     {
+        // Arrange
         LogAssert.Expect(LogType.Error, new Regex("FailingMigration"));
 
-        Assert.IsFalse(SaveDataVersioning.Upgrade(JObject.Parse("{}"), 1, SaveVersionMismatchAction.Convert,
-            Steps(new FailingMigration()), out bool failedStep));
+        // Act
+        var actual = SaveDataVersioning.Upgrade(JObject.Parse("{}"), 1, SaveVersionMismatchAction.Convert,
+            Steps(new FailingMigration()), out bool failedStep);
+
+        // Assert
+        Assert.IsFalse(actual);
         Assert.IsTrue(failedStep);
 
+        // Act
         LogAssert.Expect(LogType.Warning, new Regex(".*"));
-        Assert.IsFalse(SaveDataVersioning.Upgrade(JObject.Parse("{}"), 1, SaveVersionMismatchAction.StartNew,
-            Steps(), out bool startNew));
+        var actual2 = SaveDataVersioning.Upgrade(JObject.Parse("{}"), 1, SaveVersionMismatchAction.StartNew,
+            Steps(), out bool startNew);
+
+        // Assert
+        Assert.IsFalse(actual2);
         Assert.IsFalse(startNew);
 
-        Assert.IsTrue(SaveDataVersioning.Upgrade(JObject.Parse("{}"), 1, SaveVersionMismatchAction.Convert,
-            Steps(), out bool converted));
+        // Act
+        var actual3 = SaveDataVersioning.Upgrade(JObject.Parse("{}"), 1, SaveVersionMismatchAction.Convert,
+            Steps(), out bool converted);
+
+        // Assert
+        Assert.IsTrue(actual3);
         Assert.IsFalse(converted);
     }
 
@@ -124,33 +157,41 @@ public class SaveDataVersioningTests
     [Test]
     public void FailedStepMakesSaveUnreadableStartNewGivesNewSave()
     {
+        // Arrange
         IServerTime previous = PRUnitySDK.ServerTime;
         PRUnitySDK.ServerTime = new LocalServerTime();
 
         try
         {
+            // Arrange
             LogAssert.Expect(LogType.Error, new Regex("FailingMigration"));
 
+            // Act
             bool loaded = SaveDataVersioning.TryReadJson(JObject.Parse("{\"SaveId\":\"player\"}"), 1,
                 SaveVersionMismatchAction.Convert, Steps(new FailingMigration()), out PRSaveData afterFailure, out bool unreadable);
 
+            // Assert
             Assert.IsFalse(loaded);
             Assert.IsTrue(unreadable, "Сорвавшийся шаг: сохранение игрока цело, перезаписывать его нельзя.");
             Assert.IsNotNull(afterFailure, "Данные для игры есть всегда.");
             Assert.AreNotEqual("player", afterFailure.SaveId);
 
+            // Act
             LogAssert.Expect(LogType.Warning, new Regex(".*"));
 
             loaded = SaveDataVersioning.TryReadJson(JObject.Parse("{\"SaveId\":\"player\"}"), 1,
                 SaveVersionMismatchAction.StartNew, Steps(), out PRSaveData afterReset, out unreadable);
 
+            // Assert
             Assert.IsFalse(loaded);
             Assert.IsFalse(unreadable, "Намеренный сброс: новое сохранение записывать можно.");
             Assert.IsNotNull(afterReset);
 
+            // Act
             loaded = SaveDataVersioning.TryReadJson(JObject.Parse("{\"SaveId\":\"player\"}"), 1,
                 SaveVersionMismatchAction.Convert, Steps(), out PRSaveData converted, out unreadable);
 
+            // Assert
             Assert.IsTrue(loaded);
             Assert.IsFalse(unreadable);
             Assert.AreEqual("player", converted.SaveId);
@@ -165,11 +206,14 @@ public class SaveDataVersioningTests
     [Test]
     public void KeepLoadsOlderSaveWithoutSteps()
     {
+        // Arrange
         JObject save = JObject.Parse("{\"Version\":1}");
 
+        // Act
         bool kept = SaveDataVersioning.Upgrade(save, 3, SaveVersionMismatchAction.Keep,
             Steps(new MarkMigration(1), new MarkMigration(2)));
 
+        // Assert
         Assert.IsTrue(kept);
         Assert.IsNull(save["Marks"]);
         Assert.AreEqual(3, SaveDataVersioning.ReadVersion(save));
@@ -178,23 +222,76 @@ public class SaveDataVersioningTests
     [Test]
     public void StartNewDiscardsOlderSave()
     {
-        Assert.IsFalse(SaveDataVersioning.Upgrade(JObject.Parse("{\"Version\":1}"), 2, SaveVersionMismatchAction.StartNew, Steps()));
+        // Act
+        var actual = SaveDataVersioning.Upgrade(JObject.Parse("{\"Version\":1}"), 2, SaveVersionMismatchAction.StartNew, Steps());
+
+        // Assert
+        Assert.IsFalse(actual);
     }
 
     [Test]
     public void NewerSaveIsKeptEvenWithStartNew()
     {
+        // Arrange
         JObject save = JObject.Parse("{\"Version\":5}");
 
-        Assert.IsTrue(SaveDataVersioning.Upgrade(save, 2, SaveVersionMismatchAction.StartNew, Steps()));
+        // Act
+        var actual = SaveDataVersioning.Upgrade(save, 2, SaveVersionMismatchAction.StartNew, Steps());
+
+        // Assert
+        Assert.IsTrue(actual);
         Assert.AreEqual(5, SaveDataVersioning.ReadVersion(save));
+    }
+
+    private sealed class FutureSaveStorage : GameDataStorageBase
+    {
+        protected override bool NeedsPlatform => false;
+
+        protected override string ReadRaw() =>
+            new JObject { ["Version"] = SaveDataVersioning.CurrentVersion + 1, ["SaveId"] = "future" }.ToString();
+
+        protected override bool WriteRaw(string raw) =>
+            throw new InvalidOperationException("A newer save must never be overwritten.");
+    }
+
+    [Test]
+    public void NewerSaveIsReadableButCannotBeOverwritten()
+    {
+        // Arrange
+        IServerTime previous = PRUnitySDK.ServerTime;
+        PRUnitySDK.ServerTime = new LocalServerTime();
+
+        try
+        {
+            // Arrange
+            var storage = new FutureSaveStorage();
+
+            // Act
+            var actual = storage.TryLoad();
+
+            // Assert
+            Assert.IsTrue(actual);
+            Assert.IsTrue(storage.IsWriteBlocked);
+
+            // Act
+            storage.Save();
+
+            // Assert
+            Assert.IsFalse(storage.LastSaveWritten);
+        }
+        finally
+        {
+            PRUnitySDK.ServerTime = previous;
+        }
     }
 
     [Test]
     public void ParseKeepsDatesAsWrittenAndDecimalsExact()
     {
+        // Act
         JObject save = SaveDataVersioning.Parse("{\"SaveDate\":\"2026-09-26T16:14:04.401+07:00\",\"Score\":79228162514264337593543950.335}");
 
+        // Assert
         Assert.AreEqual(JTokenType.String, save["SaveDate"].Type);
         Assert.AreEqual("2026-09-26T16:14:04.401+07:00", save["SaveDate"].Value<string>());
         Assert.AreEqual(79228162514264337593543950.335m, save["Score"].Value<decimal>());

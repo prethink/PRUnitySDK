@@ -23,13 +23,19 @@ public sealed class PRSDKEditorStorageTests
     [Test]
     public void Flush_ThenNewInstance_ReadsSameValues()
     {
+        // Arrange
         var storage = new PRSDKEditorStorage(platform);
         storage.Set("prsave", "{\"a\":1}");
         storage.Set("prlang", "ru");
         storage.Flush();
 
         var again = new PRSDKEditorStorage(platform);
-        Assert.AreEqual("{\"a\":1}", again.Get("prsave"));
+
+        // Act
+        var actual = again.Get("prsave");
+
+        // Assert
+        Assert.AreEqual("{\"a\":1}", actual);
         Assert.AreEqual("ru", again.Get("prlang"));
         Assert.AreEqual(string.Empty, again.Get("missing"));
     }
@@ -37,10 +43,14 @@ public sealed class PRSDKEditorStorageTests
     [Test]
     public void File_LiesWhereSaveStoresLook()
     {
+        // Arrange
         var storage = new PRSDKEditorStorage(platform);
         storage.Set("prsave", "x");
+
+        // Act
         storage.Flush();
 
+        // Assert
         Assert.IsTrue(File.Exists($"{PRSDKEditorStorage.EditorFolder}/{platform}/{PRSDKEditorStorage.FileName}"));
         Assert.AreEqual($"{PRSDKEditorStorage.EditorFolder}/{platform}/{PRSDKEditorStorage.FileName}",
             PRSDKEditorStorage.PathOf(platform, PRSDKEditorStorage.FileName));
@@ -49,8 +59,10 @@ public sealed class PRSDKEditorStorageTests
     [Test]
     public void SetWithoutFlush_DoesNotWrite()
     {
+        // Act
         new PRSDKEditorStorage(platform).Set("prsave", "x");
 
+        // Assert
         Assert.IsFalse(File.Exists(PRSDKEditorStorage.PathOf(platform, PRSDKEditorStorage.FileName)));
     }
 }

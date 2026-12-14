@@ -112,15 +112,22 @@ public class GameDataStorageBaseTests
     [Test]
     public void EmptyStorageIsFirstLaunchAndCanBeWritten()
     {
+        // Arrange
         IgnoreLoggedErrors();
 
         var storage = new MemoryStorage { Raw = string.Empty };
 
-        Assert.IsFalse(storage.TryLoad());
+        // Act
+        var actual = storage.TryLoad();
+
+        // Assert
+        Assert.IsFalse(actual);
         Assert.IsFalse(storage.IsWriteBlocked);
 
+        // Act
         storage.Save();
 
+        // Assert
         Assert.AreEqual(1, storage.Writes);
         Assert.IsNotEmpty(storage.Raw);
     }
@@ -128,11 +135,16 @@ public class GameDataStorageBaseTests
     [Test]
     public void NullFromStorageIsFirstLaunch()
     {
+        // Arrange
         IgnoreLoggedErrors();
 
         var storage = new MemoryStorage { Raw = null };
 
-        Assert.IsFalse(storage.TryLoad());
+        // Act
+        var actual = storage.TryLoad();
+
+        // Assert
+        Assert.IsFalse(actual);
         Assert.IsFalse(storage.IsWriteBlocked);
         Assert.IsNotNull(storage.GetProjectData());
         Assert.IsNotNull(storage.GetGameSettings());
@@ -141,39 +153,58 @@ public class GameDataStorageBaseTests
     [Test]
     public void ExistingSaveIsLoadedAndRewritten()
     {
+        // Arrange
         IgnoreLoggedErrors();
 
         var storage = new MemoryStorage { Raw = SaveWith("player-1") };
 
-        Assert.IsTrue(storage.TryLoad());
+        // Act
+        var actual = storage.TryLoad();
+
+        // Assert
+        Assert.IsTrue(actual);
         Assert.IsFalse(storage.IsWriteBlocked);
 
+        // Act
         time.Now = time.Now.AddMinutes(5);
         storage.Save();
 
+        // Assert
         Assert.AreEqual(1, storage.Writes);
         Assert.AreEqual(time.Now, storage.LastUpdateDate);
 
         // Записанное читается обратно тем же сохранением.
-        Assert.IsTrue(SaveDataVersioning.TryReadRaw(storage.Raw, out PRSaveData data));
+
+        // Act
+        var actual2 = SaveDataVersioning.TryReadRaw(storage.Raw, out PRSaveData data);
+
+        // Assert
+        Assert.IsTrue(actual2);
         Assert.AreEqual("player-1", data.SaveId);
     }
 
     [Test]
     public void UnreadableSaveIsNeverOverwritten()
     {
+        // Arrange
         IgnoreLoggedErrors();
 
         var storage = new MemoryStorage { Raw = Garbage };
 
-        Assert.IsFalse(storage.TryLoad(), "Нечитаемое сохранение для игры — как первый запуск.");
+        // Act
+        var actual = storage.TryLoad();
+
+        // Assert
+        Assert.IsFalse(actual, "Нечитаемое сохранение для игры — как первый запуск.");
         Assert.IsTrue(storage.IsWriteBlocked);
 
+        // Act
         // Ровно то, что делает GameManager при первом запуске: заполнить данные и записать.
         storage.UpdateProjectData(new ProjectData());
         storage.UpdateGameSettings(new GameSettings(), true);
         storage.Save();
 
+        // Assert
         Assert.AreEqual(0, storage.Writes);
         Assert.AreEqual(Garbage, storage.Raw, "Строка игрока должна остаться как была.");
     }
@@ -181,16 +212,24 @@ public class GameDataStorageBaseTests
     [Test]
     public void UnreadableSaveStillGivesTheGameData()
     {
+        // Arrange
         IgnoreLoggedErrors();
 
         var storage = new MemoryStorage { Raw = Garbage };
         storage.TryLoad();
 
-        Assert.IsNotNull(storage.GetProjectData());
+        // Act
+        var actual = storage.GetProjectData();
+
+        // Assert
+        Assert.IsNotNull(actual);
         Assert.IsNotNull(storage.GetGameSettings());
 
+        // Act
         bool ready = false;
         storage.ReadySignal.SubscribeOnReady(() => ready = true);
+
+        // Assert
         Assert.IsTrue(ready, "Сигнал готовности поднят и при нечитаемом сохранении.");
     }
 
@@ -201,6 +240,7 @@ public class GameDataStorageBaseTests
     [Test]
     public void WrongTypeInsideProjectDataLoadsWithoutThatField()
     {
+        // Arrange
         IgnoreLoggedErrors();
 
         var storage = new MemoryStorage { Raw = "{\"SaveId\":\"a\",\"ProjectData\":{\"Resources\":5}}" };
@@ -210,10 +250,16 @@ public class GameDataStorageBaseTests
         if (storage.IsWriteBlocked)
             Assert.Ignore("Настройки проекта читают только зашифрованные сохранения: открытый JSON здесь нечитаем.");
 
-        Assert.IsNotNull(storage.GetProjectData());
+        // Act
+        var actual = storage.GetProjectData();
 
+        // Assert
+        Assert.IsNotNull(actual);
+
+        // Act
         storage.Save();
 
+        // Assert
         Assert.AreEqual(1, storage.Writes);
     }
 
@@ -226,15 +272,22 @@ public class GameDataStorageBaseTests
     [TestCase("{\"SaveId\":\"a\",\"ProjectData\":{},\"GameSettings\":\"x\"}")]
     public void MainPartOfWrongTypeIsUnreadable(string raw)
     {
+        // Arrange
         IgnoreLoggedErrors();
 
         var storage = new MemoryStorage { Raw = raw };
 
-        Assert.IsFalse(storage.TryLoad());
+        // Act
+        var actual = storage.TryLoad();
+
+        // Assert
+        Assert.IsFalse(actual);
         Assert.IsTrue(storage.IsWriteBlocked);
 
+        // Act
         storage.Save();
 
+        // Assert
         Assert.AreEqual(0, storage.Writes);
         Assert.AreEqual(raw, storage.Raw);
     }
@@ -242,6 +295,7 @@ public class GameDataStorageBaseTests
     [Test]
     public void TruncatedSaveIsUnreadable()
     {
+        // Arrange
         IgnoreLoggedErrors();
 
         // Оборванная запись: начало настоящего сохранения без конца.
@@ -249,17 +303,24 @@ public class GameDataStorageBaseTests
         var storage = new MemoryStorage { Raw = full.Substring(0, full.Length / 2) };
         string before = storage.Raw;
 
-        Assert.IsFalse(storage.TryLoad());
+        // Act
+        var actual = storage.TryLoad();
+
+        // Assert
+        Assert.IsFalse(actual);
         Assert.IsTrue(storage.IsWriteBlocked);
 
+        // Act
         storage.Save();
 
+        // Assert
         Assert.AreEqual(before, storage.Raw);
     }
 
     [Test]
     public void SaveWithEmptyPartsGetsDefaults()
     {
+        // Arrange
         IgnoreLoggedErrors();
 
         var storage = new MemoryStorage { Raw = "{\"SaveId\":\"a\",\"GameSettings\":null,\"ProjectData\":null}" };
@@ -269,32 +330,42 @@ public class GameDataStorageBaseTests
         if (storage.IsWriteBlocked)
             Assert.Ignore("Настройки проекта читают только зашифрованные сохранения: открытый JSON здесь нечитаем.");
 
-        Assert.IsNotNull(storage.GetProjectData());
+        // Act
+        var actual = storage.GetProjectData();
+
+        // Assert
+        Assert.IsNotNull(actual);
         Assert.IsNotNull(storage.GetGameSettings());
     }
 
     [Test]
     public void ReloadAfterUnreadableSaveUnblocksWriting()
     {
+        // Arrange
         IgnoreLoggedErrors();
 
         var storage = new MemoryStorage { Raw = Garbage };
         storage.TryLoad();
 
         storage.Raw = string.Empty;
+
+        // Act
         storage.TryLoad();
 
+        // Assert
         Assert.IsFalse(storage.IsWriteBlocked);
     }
 
     [Test]
     public void RejectedWriteDoesNotThrow()
     {
+        // Arrange
         IgnoreLoggedErrors();
 
         var storage = new MemoryStorage { Raw = string.Empty, Accepts = false };
         storage.TryLoad();
 
+        // Act / Assert
         Assert.DoesNotThrow(storage.Save);
         Assert.AreEqual(0, storage.Writes);
     }
@@ -302,18 +373,25 @@ public class GameDataStorageBaseTests
     [Test]
     public void StorageUnavailableOnLoadIsNeverWrittenLater()
     {
+        // Arrange
         IgnoreLoggedErrors();
 
         string playerSave = SaveWith("player-1");
         var storage = new MemoryStorage { Raw = playerSave, Offline = true };
 
-        Assert.IsFalse(storage.TryLoad());
+        // Act
+        var actual = storage.TryLoad();
+
+        // Assert
+        Assert.IsFalse(actual);
         Assert.IsTrue(storage.IsWriteBlocked);
 
+        // Act
         // Площадка ответила с опозданием: запись этого запуска легла бы поверх настоящего сохранения.
         storage.Offline = false;
         storage.Save();
 
+        // Assert
         Assert.AreEqual(0, storage.Writes);
         Assert.AreEqual(playerSave, storage.Raw);
         Assert.IsFalse(storage.LastSaveWritten);
@@ -322,22 +400,36 @@ public class GameDataStorageBaseTests
     [Test]
     public void LastSaveWrittenFollowsTheStorage()
     {
+        // Arrange
         IgnoreLoggedErrors();
 
         var storage = new MemoryStorage { Raw = string.Empty };
+
+        // Act
         storage.TryLoad();
+
+        // Assert
         Assert.IsFalse(storage.LastSaveWritten, "До первой записи.");
 
+        // Act
         storage.Save();
+
+        // Assert
         Assert.IsTrue(storage.LastSaveWritten);
 
+        // Act
         storage.Accepts = false;
         storage.Save();
+
+        // Assert
         Assert.IsFalse(storage.LastSaveWritten, "Хранилище запись не приняло.");
 
+        // Act
         var blocked = new MemoryStorage { Raw = Garbage };
         blocked.TryLoad();
         blocked.Save();
+
+        // Assert
         Assert.IsFalse(blocked.LastSaveWritten, "Запись выключена.");
     }
 
@@ -348,16 +440,25 @@ public class GameDataStorageBaseTests
     [Test]
     public void StoredObjectIsReadLikeAString()
     {
+        // Arrange
         IgnoreLoggedErrors();
 
-        Assert.IsFalse(SaveDataVersioning.TryRead(null, out PRSaveData fresh, out bool missingUnreadable));
+        // Act
+        var actual = SaveDataVersioning.TryRead(null, out PRSaveData fresh, out bool missingUnreadable);
+
+        // Assert
+        Assert.IsFalse(actual);
         Assert.IsFalse(missingUnreadable);
         Assert.IsNotNull(fresh);
 
+        // Act
         var stored = new PRSaveData { SaveId = "player-1" };
         SaveDataVersioning.Stamp(stored);
 
-        Assert.IsTrue(SaveDataVersioning.TryRead(stored, out PRSaveData loaded, out bool unreadable));
+        var actual2 = SaveDataVersioning.TryRead(stored, out PRSaveData loaded, out bool unreadable);
+
+        // Assert
+        Assert.IsTrue(actual2);
         Assert.IsFalse(unreadable);
         Assert.AreEqual("player-1", loaded.SaveId);
     }
@@ -365,12 +466,21 @@ public class GameDataStorageBaseTests
     [Test]
     public void ReadTellsMissingFromUnreadable()
     {
+        // Arrange
         IgnoreLoggedErrors();
 
-        Assert.IsFalse(SaveDataVersioning.TryReadRaw(string.Empty, out _, out bool emptyUnreadable));
+        // Act
+        var actual = SaveDataVersioning.TryReadRaw(string.Empty, out _, out bool emptyUnreadable);
+
+        // Assert
+        Assert.IsFalse(actual);
         Assert.IsFalse(emptyUnreadable);
 
-        Assert.IsFalse(SaveDataVersioning.TryReadRaw(Garbage, out PRSaveData data, out bool garbageUnreadable));
+        // Act
+        var actual2 = SaveDataVersioning.TryReadRaw(Garbage, out PRSaveData data, out bool garbageUnreadable);
+
+        // Assert
+        Assert.IsFalse(actual2);
         Assert.IsTrue(garbageUnreadable);
         Assert.IsNotNull(data, "Данные для игры есть всегда.");
     }
@@ -384,18 +494,25 @@ public class GameDataStorageBaseTests
     [Test]
     public void PlayerPrefsKeepsUnreadableSave()
     {
+        // Arrange
         IgnoreLoggedErrors();
 
         PlayerPrefs.SetString(PlayerPrefsKey, Garbage);
 
         var storage = new PlayerPrefsSaveLoadManager();
 
-        Assert.IsFalse(storage.TryLoad());
+        // Act
+        var actual = storage.TryLoad();
 
+        // Assert
+        Assert.IsFalse(actual);
+
+        // Act
         storage.UpdateProjectData(new ProjectData());
         storage.UpdateGameSettings(new GameSettings());
         storage.Save();
 
+        // Assert
         Assert.AreEqual(Garbage, PlayerPrefs.GetString(PlayerPrefsKey, string.Empty));
     }
 }

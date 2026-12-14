@@ -230,6 +230,7 @@
       <method name="InitializePerksWindow" />
       <method name="InitializePetInfoWindow" />
       <method name="InitializePetShopWindow" />
+      <method name="InitializePlayersWindow" />
       <method name="InitializePromoCodeWindow" />
       <method name="InitializePunchUpgradesWindow" />
       <method name="InitializePurchaseWindow" />

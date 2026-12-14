@@ -20,14 +20,23 @@ public class DefenseMathTests
     [TestCase(100000f, 0.85f)]
     public void ArmorReduction_DiminishesAndCaps(float armor, float expected)
     {
-        Assert.AreEqual(expected, DefenseMath.ArmorReduction(armor, 0f, 100f, 0.85f), Tolerance);
+        // Act
+        var actual = DefenseMath.ArmorReduction(armor, 0f, 100f, 0.85f);
+
+        // Assert
+        Assert.AreEqual(expected, actual, Tolerance);
     }
 
     [Test]
     public void ArmorPenetration_IgnoresShareOfArmor()
     {
         // 200 брони, пробивание 50% — как 100 брони: половина урона.
-        Assert.AreEqual(0.5f, DefenseMath.ArmorReduction(200f, 50f, 100f, 0.85f), Tolerance);
+
+        // Act
+        var actual = DefenseMath.ArmorReduction(200f, 50f, 100f, 0.85f);
+
+        // Assert
+        Assert.AreEqual(0.5f, actual, Tolerance);
         Assert.AreEqual(0f, DefenseMath.ArmorReduction(200f, 150f, 100f, 0.85f), Tolerance);
     }
 
@@ -38,7 +47,11 @@ public class DefenseMathTests
     [TestCase(-90f, 30f, -100f)]
     public void EffectiveResistance_CapsThenPenetrates(float resistance, float penetration, float expected)
     {
-        Assert.AreEqual(expected, DefenseMath.EffectiveResistance(resistance, penetration, -100f, 75f), Tolerance);
+        // Act
+        var actual = DefenseMath.EffectiveResistance(resistance, penetration, -100f, 75f);
+
+        // Assert
+        Assert.AreEqual(expected, actual, Tolerance);
     }
 
     [TestCase(75f, 0.25f)]
@@ -47,16 +60,23 @@ public class DefenseMathTests
     [TestCase(-100f, 2f)]
     public void ResistanceMultiplier_NegativeIsVulnerability(float resistance, float expected)
     {
-        Assert.AreEqual(expected, DefenseMath.ResistanceMultiplier(resistance), Tolerance);
+        // Act
+        var actual = DefenseMath.ResistanceMultiplier(resistance);
+
+        // Assert
+        Assert.AreEqual(expected, actual, Tolerance);
     }
 
     [Test]
     public void MixedHit_UsesWeakestResistance()
     {
+        // Arrange
         var resistances = new Dictionary<DamageType, float> { [DamageType.Fire] = 75f, [DamageType.Explosion] = 20f };
 
+        // Act
         DefenseResult result = Calculate(DamageType.Fire | DamageType.Explosion, resistances);
 
+        // Assert
         Assert.AreEqual(DamageType.Explosion, result.WeakestKind);
         Assert.AreEqual(0.8f, result.ResistanceMultiplier, Tolerance);
     }
@@ -64,9 +84,11 @@ public class DefenseMathTests
     [Test]
     public void Immunity_IgnoresPenetration()
     {
+        // Act
         DefenseResult result = DefenseMath.Calculate(
             DamageType.Fire, _ => 0f, DamageType.Fire, 0f, 0f, 1000f, Settings);
 
+        // Assert
         Assert.IsTrue(result.IsImmune);
         Assert.AreEqual(0f, result.Multiplier, Tolerance);
     }
@@ -74,9 +96,11 @@ public class DefenseMathTests
     [Test]
     public void Immunity_MixedHitStillHitsWeakestKind()
     {
+        // Act
         DefenseResult result = DefenseMath.Calculate(
             DamageType.Fire | DamageType.Explosion, _ => 0f, DamageType.Fire, 0f, 0f, 0f, Settings);
 
+        // Assert
         Assert.IsFalse(result.IsImmune);
         Assert.AreEqual(DamageType.Explosion, result.WeakestKind);
         Assert.AreEqual(1f, result.ResistanceMultiplier, Tolerance);
@@ -90,14 +114,22 @@ public class DefenseMathTests
     [TestCase(DamageType.Critical, DamageType.Fire | DamageType.Ice, false)]
     public void IsImmune_RequiresEveryKind(DamageType damageType, DamageType immunities, bool expected)
     {
-        Assert.AreEqual(expected, DefenseMath.IsImmune(damageType, immunities));
+        // Act
+        var actual = DefenseMath.IsImmune(damageType, immunities);
+
+        // Assert
+        Assert.AreEqual(expected, actual);
         Assert.AreEqual(expected, DefenseMath.Calculate(damageType, _ => 0f, immunities, 0f, 0f, 0f, Settings).IsImmune);
     }
 
     [Test]
     public void Armor_CoversGenericAndPhysicalOnly()
     {
-        Assert.AreEqual(0.5f, Calculate(DamageType.Generic, null, armor: 100f).ArmorReduction, Tolerance);
+        // Act
+        var actual = Calculate(DamageType.Generic, null, armor: 100f).ArmorReduction;
+
+        // Assert
+        Assert.AreEqual(0.5f, actual, Tolerance);
         Assert.AreEqual(0.5f, Calculate(DamageType.Bullet | DamageType.Critical, null, armor: 100f).ArmorReduction, Tolerance);
         Assert.AreEqual(0f, Calculate(DamageType.Fire, null, armor: 100f).ArmorReduction, Tolerance);
         Assert.AreEqual(0f, Calculate(DamageType.Fire | DamageType.Explosion, null, armor: 100f).ArmorReduction, Tolerance);
@@ -107,18 +139,23 @@ public class DefenseMathTests
     [Test]
     public void ArmorAndResistance_Multiply()
     {
+        // Arrange
         var resistances = new Dictionary<DamageType, float> { [DamageType.Bullet] = 50f };
 
+        // Act
         DefenseResult result = Calculate(DamageType.Bullet, resistances, armor: 100f);
 
+        // Assert
         Assert.AreEqual(0.25f, result.Multiplier, Tolerance);
     }
 
     [Test]
     public void MarksOnly_HaveNoResistance()
     {
+        // Act
         DefenseResult result = Calculate(DamageType.Critical | DamageType.TimeBased, null);
 
+        // Assert
         Assert.AreEqual(DamageType.Generic, result.WeakestKind);
         Assert.AreEqual(1f, result.ResistanceMultiplier, Tolerance);
     }
@@ -126,9 +163,11 @@ public class DefenseMathTests
     [Test]
     public void EveryKind_HasResistanceStat()
     {
+        // Act
         for (int bit = 1; bit <= (int)DefenseMath.Kinds; bit <<= 1)
             Assert.IsNotNull(DefenseStatEnumerations.ResistanceFor((DamageType)bit), ((DamageType)bit).ToString());
 
+        // Assert
         Assert.IsNull(DefenseStatEnumerations.ResistanceFor(DamageType.Generic));
         Assert.IsNull(DefenseStatEnumerations.ResistanceFor(DamageType.Critical));
     }

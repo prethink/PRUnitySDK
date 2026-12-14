@@ -60,14 +60,17 @@ public class EntityLodServiceTests
     [Test]
     public void Levels_ByDistanceAndView()
     {
+        // Arrange
         EntityLod near = Entity(new Vector3(0f, 0f, 8f));
         EntityLod farInView = Entity(new Vector3(0f, 0f, 40f));
         EntityLod farInViewEdge = Entity(new Vector3(8f, 0f, 30f));
         EntityLod farBehind = Entity(new Vector3(0f, 0f, -40f));
         EntityLod nearBehind = Entity(new Vector3(0f, 0f, -8f));
 
+        // Act
         RenderAndEvaluate(15f);
 
+        // Assert
         Assert.AreEqual(EntityLodLevel.Full, near.Level, "вблизи в кадре");
         Assert.AreEqual(EntityLodLevel.Reduced, farInView.Level, "в кадре на 40 м");
         Assert.AreEqual(EntityLodLevel.Reduced, farInViewEdge.Level, "в кадре сбоку на 30 м");
@@ -78,11 +81,14 @@ public class EntityLodServiceTests
     [Test]
     public void ZeroNearDistance_StillSplitsInViewAndBehind()
     {
+        // Arrange
         EntityLod inView = Entity(new Vector3(0f, 0f, 30f));
         EntityLod behind = Entity(new Vector3(0f, 0f, -30f));
 
+        // Act
         RenderAndEvaluate(0f);
 
+        // Assert
         Assert.AreEqual(EntityLodLevel.Reduced, inView.Level, "в кадре при нулевой ближней зоне");
         Assert.AreEqual(EntityLodLevel.Hidden, behind.Level, "за спиной при нулевой ближней зоне");
     }
@@ -90,6 +96,94 @@ public class EntityLodServiceTests
     /// <summary>
     /// Сущность радиусом 1 м в точке относительно камеры.
     /// </summary>
+    private sealed class TestCameraTracker : CameraTracker
+    {
+        public void SetView(Camera view) => Current = view;
+    }
+
+    [Test]
+    public void UsesActiveSdkCamera_NotTheSceneCameraTaggedMain()
+    {
+        // Arrange
+        var old = CameraTracker.Instance;
+        var tracker = new TestCameraTracker();
+        tracker.SetView(camera);
+        CameraTracker.Override(tracker);
+        try
+        {
+            // Arrange
+            typeof(EntityLodService).GetMethod("PRUpdate", Internal).Invoke(service, null);
+
+            // Act
+            Camera viewer = (Camera)typeof(EntityLodService).GetField("viewer", Internal).GetValue(service);
+
+            // Assert
+            Assert.AreSame(camera, viewer, "A live SDK camera rendering the player should drive Entity LOD.");
+        }
+        finally
+        {
+            CameraTracker.Override(old);
+        }
+    }
+
+    [Test]
+    public void BotByPlayerWithCameraPulledBack_IsFullWithoutWaitingForAnotherCull()
+    {
+        // Arrange
+        EntityLod closeToPlayer = Entity(new Vector3(0f, 0f, 45f));
+        EntityLod farInView = Entity(new Vector3(18f, 0f, 42f));
+        EntityLod farBehind = Entity(new Vector3(0f, 0f, -45f));
+
+        // Act
+        RenderAndEvaluate(15f);
+
+        // Assert
+        Assert.AreEqual(EntityLodLevel.Reduced, closeToPlayer.Level);
+
+        // Act
+        MethodInfo evaluate = typeof(EntityLodService).GetMethod("EvaluateFrom", Internal);
+        var playerPosition = camera.transform.position + new Vector3(0f, 0f, 42f);
+        evaluate.Invoke(service, new object[] { camera, 15f, new[] { playerPosition } });
+
+        // Assert
+        Assert.AreEqual(EntityLodLevel.Full, closeToPlayer.Level);
+        Assert.AreEqual(EntityLodLevel.Reduced, farInView.Level);
+        Assert.AreEqual(EntityLodLevel.Hidden, farBehind.Level);
+
+        // Act
+        evaluate.Invoke(service, new object[] { camera, 15f, System.Array.Empty<Vector3>() });
+
+        // Assert
+        Assert.AreEqual(EntityLodLevel.Reduced, closeToPlayer.Level);
+    }
+
+    [Test]
+    public void DisabledSdkCamera_FallsBackToActiveSceneCamera()
+    {
+        // Arrange
+        var old = CameraTracker.Instance;
+        var tracker = new TestCameraTracker();
+        tracker.SetView(camera);
+        CameraTracker.Override(tracker);
+        camera.enabled = false;
+        try
+        {
+            // Arrange
+            typeof(EntityLodService).GetMethod("PRUpdate", Internal).Invoke(service, null);
+
+            // Act
+            Camera viewer = (Camera)typeof(EntityLodService).GetField("viewer", Internal).GetValue(service);
+
+            // Assert
+            Assert.AreSame(Camera.main, viewer);
+            Assert.AreNotSame(camera, viewer);
+        }
+        finally
+        {
+            CameraTracker.Override(old);
+        }
+    }
+
     private EntityLod Entity(Vector3 offset)
     {
         var go = new GameObject("Entity") { hideFlags = HideFlags.HideAndDontSave };

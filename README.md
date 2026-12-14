@@ -414,6 +414,36 @@ delay.Execute();
 `PRMonoBehaviourHost`. Для повторного запуска одного объекта корутины используйте
 `StopAndExecute()`, а для остановки — `Stop()`.
 
+## Слои HUD
+
+Слой задаёт **видимость**, а не порядок отрисовки. `MainLayer = 0` включён по умолчанию;
+`CutSceneLayer = 1` и пользовательские слои выключены, пока их не запросит игра.
+Старые `HudCanvas`, `PriorityHudCanvas` и `Register(element)` остаются в Main.
+
+Для нового интерфейса используйте `PRUnitySDK.Windows.GetHudCanvas(layer, sortingOrder)`
+как родителя, или компонент `HudCanvasElement` на отдельном Canvas с выбранным номером слоя.
+`sortingOrder` задаёт положение поверх других Canvas и не зависит от номера слоя.
+
+```csharp
+var hud = PRUnitySDK.Trackers.Hud;
+var cutScene = HudTracker.CutSceneLayer;
+var canvas = PRUnitySDK.Windows.GetHudCanvas(cutScene, sortingOrder: 220);
+// Поместите элементы кат-сцены под canvas.transform.
+hud.ShowLayer(cutScene, this); // Main и CutScene видны одновременно.
+// hud.HideLayer(HudTracker.MainLayer, this); // Если нужен только CutScene.
+
+// При завершении режима и в OnDisable:
+hud.ReleaseLayer(cutScene, this);
+hud.ReleaseLayer(HudTracker.MainLayer, this);
+```
+
+`ShowLayer` и `HideLayer` учитывают источники: освобождение одного не сбрасывает
+чужие запросы; скрытие слоя имеет приоритет над показом. Для постоянного начального
+состояния проекта есть `SetLayerVisible`. Общие `Hide` и `SetVisible(false)`
+по-прежнему скрывают все зарегистрированные слои, не сбрасывая их состояние.
+`IsVisible` и `IHudVisibilityEvent` по-прежнему описывают только общий выключатель;
+для конкретного слоя используйте `IsLayerVisible(layer)`.
+
 ## Инициализация
 
 Основная последовательность запуска:

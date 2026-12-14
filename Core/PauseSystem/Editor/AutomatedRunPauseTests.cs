@@ -27,40 +27,52 @@ public class AutomatedRunPauseTests
     [Test]
     public void FocusLoss_DuringAutomatedRun_DoesNotPause()
     {
+        // Arrange
         PRUnitySDK.IsAutomatedRun = true;
 
+        // Act
         PRUnitySDK.PauseManager.SetFocusPaused(true, this);
 
+        // Assert
         Assert.That(PRUnitySDK.PauseManager.IsFocusPaused, Is.False);
     }
 
     [Test]
     public void AutomatedRun_ClearsFocusPauseAlreadySet()
     {
+        // Arrange
         PRUnitySDK.PauseManager.SetFocusPaused(true, this);
 
+        // Act
         PRUnitySDK.IsAutomatedRun = true;
 
+        // Assert
         Assert.That(PRUnitySDK.PauseManager.IsFocusPaused, Is.False);
     }
 
     [Test]
     public void FocusLoss_WithoutAutomatedRun_Pauses()
     {
+        // Act
         PRUnitySDK.PauseManager.SetFocusPaused(true, this);
 
+        // Assert
         Assert.That(PRUnitySDK.PauseManager.IsFocusPaused, Is.True);
     }
 
     [Test]
     public void AutomatedRun_DoesNotCancelLogicPause()
     {
+        // Arrange
         PRUnitySDK.IsAutomatedRun = true;
         PRUnitySDK.PauseManager.SetLogicPaused(true, this);
 
         bool paused = PRUnitySDK.PauseManager.IsLogicPaused;
+
+        // Act
         PRUnitySDK.PauseManager.SetLogicPaused(false, this);
 
+        // Assert
         Assert.That(paused, Is.True);
     }
 }

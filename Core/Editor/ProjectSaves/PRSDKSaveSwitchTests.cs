@@ -84,12 +84,17 @@ public sealed class PRSDKSaveSwitchTests
     [Test]
     public void Switch_MovesLiveFilesToOldProject_AndPutsNewProjectFiles()
     {
+        // Arrange
         File.WriteAllText(first.File, "A1");
         File.WriteAllText(second.File, "A2");
         WriteProject(B, first, "B1");
         WriteProject(B, second, "B2");
 
-        Assert.IsTrue(saves.TrySwitch(A, B, out string error), error);
+        // Act
+        var actual = saves.TrySwitch(A, B, out string error);
+
+        // Assert
+        Assert.IsTrue(actual, error);
 
         Assert.AreEqual(B, owner);
         Assert.AreEqual("B1", File.ReadAllText(first.File));
@@ -102,10 +107,15 @@ public sealed class PRSDKSaveSwitchTests
     [Test]
     public void Switch_ToProjectWithoutSave_DeletesLiveFileAndMeta()
     {
+        // Arrange
         File.WriteAllText(first.File, "A1");
         File.WriteAllText(first.File + ".meta", "guid");
 
-        Assert.IsTrue(saves.TrySwitch(A, B, out string error), error);
+        // Act
+        var actual = saves.TrySwitch(A, B, out string error);
+
+        // Assert
+        Assert.IsTrue(actual, error);
 
         Assert.IsFalse(File.Exists(first.File));
         Assert.IsFalse(File.Exists(first.File + ".meta"));
@@ -115,14 +125,17 @@ public sealed class PRSDKSaveSwitchTests
     [Test]
     public void BackupFailure_LeavesLiveFilesUntouched()
     {
+        // Arrange
         File.WriteAllText(first.File, "A1");
         File.WriteAllText(second.File, "A2");
         WriteProject(B, first, "B1");
 
+        // Act
         // Второй файл не прочитать: копия не соберётся целиком.
         using (new FileStream(second.File, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
             Assert.IsFalse(saves.TrySwitch(A, B, out _));
 
+        // Assert
         Assert.AreEqual(A, owner);
         Assert.AreEqual("A1", File.ReadAllText(first.File));
         Assert.AreEqual("A2", File.ReadAllText(second.File));
@@ -132,15 +145,18 @@ public sealed class PRSDKSaveSwitchTests
     [Test]
     public void SwapFailure_RollsBackEveryStore()
     {
+        // Arrange
         File.WriteAllText(first.File, "A1");
         File.WriteAllText(second.File, "A2");
         WriteProject(B, first, "B1");
         WriteProject(B, second, "B2");
 
+        // Act
         // Второй файл читается (копия собирается), но не перезаписывается: первая площадка уже подменена.
         using (new FileStream(second.File, FileMode.Open, FileAccess.Read, FileShare.Read))
             Assert.IsFalse(saves.TrySwitch(A, B, out _));
 
+        // Assert
         Assert.AreEqual(A, owner);
         Assert.AreEqual("A1", File.ReadAllText(first.File));
         Assert.AreEqual("A2", File.ReadAllText(second.File));
@@ -150,6 +166,7 @@ public sealed class PRSDKSaveSwitchTests
     [Test]
     public void OwnerWriteFailure_RollsBackFiles()
     {
+        // Arrange
         File.WriteAllText(first.File, "A1");
         File.WriteAllText(second.File, "A2");
         WriteProject(B, first, "B1");
@@ -157,7 +174,11 @@ public sealed class PRSDKSaveSwitchTests
         // Новый владелец не пишется вовсе, прежний — пишется.
         writeOwner = value => { if (value == B) throw new IOException("владелец занят"); owner = value; };
 
-        Assert.IsFalse(saves.TrySwitch(A, B, out string error));
+        // Act
+        var actual = saves.TrySwitch(A, B, out string error);
+
+        // Assert
+        Assert.IsFalse(actual);
 
         StringAssert.Contains("владелец занят", error);
         Assert.AreEqual("A1", File.ReadAllText(first.File));
@@ -169,12 +190,17 @@ public sealed class PRSDKSaveSwitchTests
     [Test]
     public void OwnerHalfWritten_RestoresFilesAndOwner()
     {
+        // Arrange
         File.WriteAllText(first.File, "A1");
         WriteProject(B, first, "B1");
         // Запись успела испортить владельца и упала.
         writeOwner = value => { if (value == B) { owner = "proj"; throw new IOException("оборвалось"); } owner = value; };
 
-        Assert.IsFalse(saves.TrySwitch(A, B, out _));
+        // Act
+        var actual = saves.TrySwitch(A, B, out _);
+
+        // Assert
+        Assert.IsFalse(actual);
 
         Assert.AreEqual("A1", File.ReadAllText(first.File));
         Assert.AreEqual(A, owner);
@@ -184,12 +210,17 @@ public sealed class PRSDKSaveSwitchTests
     [Test]
     public void OwnerWrittenThenFailure_CountsAsSwitched()
     {
+        // Arrange
         File.WriteAllText(first.File, "A1");
         WriteProject(B, first, "B1");
         // Владелец записан целиком, упало уже после: файлы и запись сходятся с B — переключение состоялось.
         writeOwner = value => { owner = value; throw new IOException("после записи"); };
 
-        Assert.IsTrue(saves.TrySwitch(A, B, out _));
+        // Act
+        var actual = saves.TrySwitch(A, B, out _);
+
+        // Assert
+        Assert.IsTrue(actual);
 
         Assert.AreEqual("B1", File.ReadAllText(first.File));
         Assert.AreEqual(B, owner);
@@ -199,12 +230,17 @@ public sealed class PRSDKSaveSwitchTests
     [Test]
     public void OwnerNotRestored_KeepsJournal_UntilRecover()
     {
+        // Arrange
         File.WriteAllText(first.File, "A1");
         WriteProject(B, first, "B1");
         // Запись владельца сломана целиком: испорчен и не возвращается.
         writeOwner = value => { owner = "proj"; throw new IOException("диск"); };
 
-        Assert.IsFalse(saves.TrySwitch(A, B, out string error));
+        // Act
+        var actual = saves.TrySwitch(A, B, out string error);
+
+        // Assert
+        Assert.IsFalse(actual);
 
         StringAssert.Contains("Владелец не возвращён", error);
         Assert.AreEqual("A1", File.ReadAllText(first.File));
@@ -214,7 +250,10 @@ public sealed class PRSDKSaveSwitchTests
         Assert.AreEqual(PRSDKSaveSwitch.Recovery.Incomplete, saves.RecoverInterrupted());
         Assert.IsTrue(saves.HasUnfinished);
 
+        // Act
         writeOwner = value => owner = value;
+
+        // Assert
         Assert.AreEqual(PRSDKSaveSwitch.Recovery.RolledBack, saves.RecoverInterrupted());
         Assert.AreEqual(A, owner);
         Assert.AreEqual("A1", File.ReadAllText(first.File));
@@ -224,6 +263,7 @@ public sealed class PRSDKSaveSwitchTests
     [Test]
     public void RollbackStarted_RecoverDoesNotTrustNewOwner()
     {
+        // Arrange
         File.WriteAllText(first.File, "A1");
         WriteProject(B, first, "B1");
         // Владелец записан B, но проверочное чтение один раз падает; вернуть A не выходит.
@@ -231,15 +271,22 @@ public sealed class PRSDKSaveSwitchTests
         readOwner = () => { if (readFails) { readFails = false; throw new IOException("занят"); } return owner; };
         writeOwner = value => { if (value == A) throw new IOException("диск"); owner = value; readFails = true; };
 
-        Assert.IsFalse(saves.TrySwitch(A, B, out _));
+        // Act
+        var actual = saves.TrySwitch(A, B, out _);
+
+        // Assert
+        Assert.IsFalse(actual);
 
         // Файлы откатились, владелец остался B — журнал с отметкой отката.
         Assert.AreEqual("A1", File.ReadAllText(first.File));
         Assert.AreEqual(B, owner);
         Assert.IsTrue(saves.HasUnfinished);
 
+        // Act
         // Владелец «куда» больше не довод: восстановление доводит откат, а не признаёт переключение.
         writeOwner = value => owner = value;
+
+        // Assert
         Assert.AreEqual(PRSDKSaveSwitch.Recovery.RolledBack, saves.RecoverInterrupted());
         Assert.AreEqual(A, owner);
         Assert.AreEqual("A1", File.ReadAllText(first.File));
@@ -249,12 +296,21 @@ public sealed class PRSDKSaveSwitchTests
     [Test]
     public void CrashDuringRollback_RecoverFinishesRollback()
     {
+        // Arrange
         File.WriteAllText(first.File, "A1");
         WriteProject(B, first, "B1");
-        Assert.IsTrue(saves.TrySwitch(A, B, out _));
+
+        // Act
+        var actual = saves.TrySwitch(A, B, out _);
+
+        // Assert
+        Assert.IsTrue(actual);
+
+        // Act
         // Авария посреди отката: файлы и владелец ещё от B, в журнале отметка.
         File.WriteAllLines(saves.JournalPath, new[] { A, B, "rollback" });
 
+        // Assert
         Assert.AreEqual(PRSDKSaveSwitch.Recovery.RolledBack, saves.RecoverInterrupted());
 
         Assert.AreEqual("A1", File.ReadAllText(first.File));
@@ -265,6 +321,7 @@ public sealed class PRSDKSaveSwitchTests
     [Test]
     public void RollbackMarkFailure_LeavesFilesForRecovery()
     {
+        // Arrange
         File.WriteAllText(first.File, "A1");
         WriteProject(B, first, "B1");
         FileStream journalLock = null;
@@ -284,11 +341,19 @@ public sealed class PRSDKSaveSwitchTests
         finally { journalLock?.Dispose(); }
 
         // Без отметки откат не начат: файлы от B, журнал без отметки.
-        Assert.AreEqual("B1", File.ReadAllText(first.File));
+
+        // Act
+        var actual = File.ReadAllText(first.File);
+
+        // Assert
+        Assert.AreEqual("B1", actual);
         Assert.IsTrue(saves.HasUnfinished);
 
+        // Act
         // Владелец не «куда» — восстановление откатывает.
         writeOwner = value => owner = value;
+
+        // Assert
         Assert.AreEqual(PRSDKSaveSwitch.Recovery.RolledBack, saves.RecoverInterrupted());
         Assert.AreEqual("A1", File.ReadAllText(first.File));
         Assert.AreEqual(A, owner);
@@ -297,12 +362,21 @@ public sealed class PRSDKSaveSwitchTests
     [Test]
     public void DamagedJournal_RecoverTouchesNothing()
     {
+        // Arrange
         File.WriteAllText(first.File, "A1");
         WriteProject(B, first, "B1");
-        Assert.IsTrue(saves.TrySwitch(A, B, out _));
+
+        // Act
+        var actual = saves.TrySwitch(A, B, out _);
+
+        // Assert
+        Assert.IsTrue(actual);
+
+        // Act
         // Журнал без «куда»: из него нельзя понять ни владельца, ни направления.
         File.WriteAllLines(saves.JournalPath, new[] { "proj" });
 
+        // Assert
         Assert.AreEqual(PRSDKSaveSwitch.Recovery.Unreadable, saves.RecoverInterrupted());
 
         Assert.AreEqual("B1", File.ReadAllText(first.File));
@@ -313,13 +387,22 @@ public sealed class PRSDKSaveSwitchTests
     [Test]
     public void Journal_WithTruncatedGuid_DoesNotRecover()
     {
+        // Arrange
         File.WriteAllText(first.File, "A1");
         WriteProject(B, first, "B1");
-        Assert.IsTrue(saves.TrySwitch(A, B, out _));
+
+        // Act
+        var actual = saves.TrySwitch(A, B, out _);
+
+        // Assert
+        Assert.IsTrue(actual);
+
+        // Act
         // «Откуда» обрезан: откат записал бы обрывок владельцем.
         File.WriteAllLines(saves.JournalPath, new[] { A.Substring(0, 8), B });
         owner = A;
 
+        // Assert
         Assert.AreEqual(PRSDKSaveSwitch.Recovery.Unreadable, saves.RecoverInterrupted());
 
         Assert.AreEqual("B1", File.ReadAllText(first.File));
@@ -330,14 +413,23 @@ public sealed class PRSDKSaveSwitchTests
     [Test]
     public void LostBackup_RecoverKeepsLiveFiles()
     {
+        // Arrange
         File.WriteAllText(first.File, "A1");
         WriteProject(B, first, "B1");
-        Assert.IsTrue(saves.TrySwitch(A, B, out _));
+
+        // Act
+        var actual = saves.TrySwitch(A, B, out _);
+
+        // Assert
+        Assert.IsTrue(actual);
+
+        // Act
         File.WriteAllLines(saves.JournalPath, new[] { A, B });
         owner = A;
         // Копию потеряли (перенос проекта без неё): «не было файла» от этого не отличить — файл не трогаем.
         Directory.Delete(Path.Combine(root, "Backup"), recursive: true);
 
+        // Assert
         Assert.AreEqual(PRSDKSaveSwitch.Recovery.Incomplete, saves.RecoverInterrupted());
 
         Assert.AreEqual("B1", File.ReadAllText(first.File));
@@ -347,12 +439,21 @@ public sealed class PRSDKSaveSwitchTests
     [Test]
     public void AbsentInBackup_RollBackDeletesFile()
     {
+        // Arrange
         // До переключения файла не было: откат его убирает, а не считает копию потерянной.
         WriteProject(B, first, "B1");
-        Assert.IsTrue(saves.TrySwitch(A, B, out _));
+
+        // Act
+        var actual = saves.TrySwitch(A, B, out _);
+
+        // Assert
+        Assert.IsTrue(actual);
+
+        // Act
         File.WriteAllLines(saves.JournalPath, new[] { A, B });
         owner = A;
 
+        // Assert
         Assert.AreEqual(PRSDKSaveSwitch.Recovery.RolledBack, saves.RecoverInterrupted());
 
         Assert.IsFalse(File.Exists(first.File));
@@ -362,13 +463,24 @@ public sealed class PRSDKSaveSwitchTests
     [Test]
     public void Switch_WithUnfinishedJournal_Refuses()
     {
+        // Arrange
         File.WriteAllText(first.File, "A1");
         WriteProject(B, first, "B1");
-        Assert.IsTrue(saves.TrySwitch(A, B, out _));
+
+        // Act
+        var actual = saves.TrySwitch(A, B, out _);
+
+        // Assert
+        Assert.IsTrue(actual);
+
+        // Act
         File.WriteAllLines(saves.JournalPath, new[] { A, B });
         string backup = File.ReadAllText(Path.Combine(root, "Backup", first.Platform, "first.json"));
 
-        Assert.IsFalse(saves.TrySwitch(B, A, out string error));
+        var actual2 = saves.TrySwitch(B, A, out string error);
+
+        // Assert
+        Assert.IsFalse(actual2);
 
         StringAssert.Contains("не доведено", error);
         Assert.AreEqual(backup, File.ReadAllText(Path.Combine(root, "Backup", first.Platform, "first.json")));
@@ -378,6 +490,7 @@ public sealed class PRSDKSaveSwitchTests
     [Test]
     public void SameFileNameInOnePlatform_Refuses()
     {
+        // Arrange
         // Тот же «save.json» из другой папки той же площадки: в копии и в папке проекта он лёг бы поверх первого.
         string otherDir = Path.Combine(folder, "Other");
         Directory.CreateDirectory(otherDir);
@@ -386,7 +499,11 @@ public sealed class PRSDKSaveSwitchTests
         File.WriteAllText(first.File, "A1");
         File.WriteAllText(twin.File, "A1-other");
 
-        Assert.IsFalse(clashing.TrySwitch(A, B, out string error));
+        // Act
+        var actual = clashing.TrySwitch(A, B, out string error);
+
+        // Assert
+        Assert.IsFalse(actual);
 
         StringAssert.Contains("одним именем", error);
         Assert.AreEqual("A1", File.ReadAllText(first.File));
@@ -398,15 +515,24 @@ public sealed class PRSDKSaveSwitchTests
     [Test]
     public void LockedJournal_RecoverTouchesNothing()
     {
+        // Arrange
         File.WriteAllText(first.File, "A1");
         WriteProject(B, first, "B1");
-        Assert.IsTrue(saves.TrySwitch(A, B, out _));
+
+        // Act
+        var actual = saves.TrySwitch(A, B, out _);
+
+        // Assert
+        Assert.IsTrue(actual);
+
+        // Act
         File.WriteAllLines(saves.JournalPath, new[] { A, B });
         owner = A;
 
         using (new FileStream(saves.JournalPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
             Assert.AreEqual(PRSDKSaveSwitch.Recovery.Unreadable, saves.RecoverInterrupted());
 
+        // Assert
         Assert.AreEqual("B1", File.ReadAllText(first.File));
         Assert.AreEqual(A, owner);
         Assert.IsTrue(saves.HasUnfinished);
@@ -415,13 +541,17 @@ public sealed class PRSDKSaveSwitchTests
     [Test]
     public void JournalWriteFailure_LeavesNoJournal()
     {
+        // Arrange
         File.WriteAllText(first.File, "A1");
         WriteProject(B, first, "B1");
         Directory.CreateDirectory(root);
+
+        // Act
         // Временный файл журнала занят: журнал не появляется вовсе, а не появляется наполовину.
         using (new FileStream(saves.JournalPath + ".new", FileMode.Create, FileAccess.ReadWrite, FileShare.None))
             Assert.IsFalse(saves.TrySwitch(A, B, out _));
 
+        // Assert
         Assert.IsFalse(saves.HasUnfinished);
         Assert.AreEqual("A1", File.ReadAllText(first.File));
         Assert.AreEqual(A, owner);
@@ -430,6 +560,7 @@ public sealed class PRSDKSaveSwitchTests
     [Test]
     public void SwapFailure_RestoresDeletedMeta()
     {
+        // Arrange
         File.WriteAllText(first.File, "A1");
         File.WriteAllText(first.File + ".meta", "guid");
         File.WriteAllText(second.File, "A2");
@@ -439,24 +570,37 @@ public sealed class PRSDKSaveSwitchTests
         using (new FileStream(second.File, FileMode.Open, FileAccess.Read, FileShare.Read))
             Assert.IsFalse(saves.TrySwitch(A, B, out _));
 
-        Assert.AreEqual("A1", File.ReadAllText(first.File));
+        // Act
+        var actual = File.ReadAllText(first.File);
+
+        // Assert
+        Assert.AreEqual("A1", actual);
         Assert.AreEqual("guid", File.ReadAllText(first.File + ".meta"));
     }
 
     [Test]
     public void Recover_WithJournalAndOldOwner_RestoresFilesFromBackup()
     {
+        // Arrange
         File.WriteAllText(first.File, "A1");
         File.WriteAllText(second.File, "A2");
         WriteProject(B, first, "B1");
         WriteProject(B, second, "B2");
         // Авария до записи владельца: файлы подменены, журнал остался, владелец прежний.
-        Assert.IsTrue(saves.TrySwitch(A, B, out _));
+
+        // Act
+        var actual = saves.TrySwitch(A, B, out _);
+
+        // Assert
+        Assert.IsTrue(actual);
+
+        // Act
         File.WriteAllLines(saves.JournalPath, new[] { A, B });
 
         owner = A;
         PRSDKSaveSwitch.Recovery result = saves.RecoverInterrupted();
 
+        // Assert
         Assert.AreEqual(PRSDKSaveSwitch.Recovery.RolledBack, result);
         Assert.AreEqual(A, owner);
         Assert.AreEqual("A1", File.ReadAllText(first.File));
@@ -467,15 +611,24 @@ public sealed class PRSDKSaveSwitchTests
     [Test]
     public void Recover_WhenOwnerAlreadyNew_KeepsFiles()
     {
+        // Arrange
         File.WriteAllText(first.File, "A1");
         WriteProject(B, first, "B1");
-        Assert.IsTrue(saves.TrySwitch(A, B, out _));
+
+        // Act
+        var actual = saves.TrySwitch(A, B, out _);
+
+        // Assert
+        Assert.IsTrue(actual);
+
+        // Act
         // Авария после записи владельца, до удаления журнала.
         File.WriteAllLines(saves.JournalPath, new[] { A, B });
 
         owner = B;
         PRSDKSaveSwitch.Recovery result = saves.RecoverInterrupted();
 
+        // Assert
         Assert.AreEqual(PRSDKSaveSwitch.Recovery.Completed, result);
         Assert.AreEqual(B, owner);
         Assert.AreEqual("B1", File.ReadAllText(first.File));
@@ -485,10 +638,13 @@ public sealed class PRSDKSaveSwitchTests
     [Test]
     public void Recover_WithoutJournal_DoesNothing()
     {
+        // Arrange
         File.WriteAllText(first.File, "A1");
 
+        // Act
         PRSDKSaveSwitch.Recovery result = saves.RecoverInterrupted();
 
+        // Assert
         Assert.AreEqual(PRSDKSaveSwitch.Recovery.None, result);
         Assert.AreEqual(A, owner);
         Assert.AreEqual("A1", File.ReadAllText(first.File));
@@ -497,10 +653,21 @@ public sealed class PRSDKSaveSwitchTests
     [Test]
     public void SecondSwitch_ReplacesBackupWhole()
     {
+        // Arrange
         File.WriteAllText(first.File, "A1");
         WriteProject(B, first, "B1");
-        Assert.IsTrue(saves.TrySwitch(A, B, out _));
-        Assert.IsTrue(saves.TrySwitch(B, A, out _));
+
+        // Act
+        var actual = saves.TrySwitch(A, B, out _);
+
+        // Assert
+        Assert.IsTrue(actual);
+
+        // Act
+        var actual2 = saves.TrySwitch(B, A, out _);
+
+        // Assert
+        Assert.IsTrue(actual2);
 
         Assert.AreEqual("A1", File.ReadAllText(first.File));
         Assert.IsFalse(Directory.Exists(Path.Combine(root, "Backup.new")));
@@ -511,6 +678,7 @@ public sealed class PRSDKSaveSwitchTests
     [Test]
     public void IncompleteRollBack_KeepsJournal()
     {
+        // Arrange
         File.WriteAllText(first.File, "A1");
         File.WriteAllText(second.File, "A2");
         WriteProject(B, first, "B1");
@@ -519,6 +687,7 @@ public sealed class PRSDKSaveSwitchTests
         // Откат — пятое перечисление: в этот момент первый файл держит кто-то другой.
         first.OnPass = pass => { if (pass == 5) firstLock = new FileStream(first.File, FileMode.Open, FileAccess.Read, FileShare.None); };
 
+        // Act
         try
         {
             using (new FileStream(second.File, FileMode.Open, FileAccess.Read, FileShare.Read))
@@ -526,10 +695,15 @@ public sealed class PRSDKSaveSwitchTests
         }
         finally { firstLock?.Dispose(); }
 
+        // Assert
         Assert.IsTrue(saves.HasUnfinished);
         Assert.AreEqual(A, owner);
+
+        // Act
         // Отпустили файл — восстановление при следующем запуске доводит откат.
         PRSDKSaveSwitch.Recovery result = saves.RecoverInterrupted();
+
+        // Assert
         Assert.AreEqual(PRSDKSaveSwitch.Recovery.RolledBack, result);
         Assert.AreEqual(A, owner);
         Assert.AreEqual("A1", File.ReadAllText(first.File));
@@ -539,32 +713,57 @@ public sealed class PRSDKSaveSwitchTests
     [Test]
     public void Recover_WhenFileStillLocked_KeepsJournal()
     {
+        // Arrange
         File.WriteAllText(first.File, "A1");
         WriteProject(B, first, "B1");
-        Assert.IsTrue(saves.TrySwitch(A, B, out _));
+
+        // Act
+        var actual = saves.TrySwitch(A, B, out _);
+
+        // Assert
+        Assert.IsTrue(actual);
+
+        // Act
         File.WriteAllLines(saves.JournalPath, new[] { A, B });
 
         using (new FileStream(first.File, FileMode.Open, FileAccess.Read, FileShare.None))
         {
+            // Arrange
             owner = A;
+
+            // Act
             PRSDKSaveSwitch.Recovery result = saves.RecoverInterrupted();
+
+            // Assert
             Assert.AreEqual(PRSDKSaveSwitch.Recovery.Incomplete, result);
             Assert.AreEqual(A, owner);
         }
 
+        // Assert
         Assert.IsTrue(saves.HasUnfinished);
     }
 
     [Test]
     public void Meta_TravelsWithProjectSave()
     {
+        // Arrange
         File.WriteAllText(first.File, "A1");
         File.WriteAllText(first.File + ".meta", "guidA");
 
         // У B сохранения нет: файл и .meta уходят, а .meta остаётся у сохранения A.
-        Assert.IsTrue(saves.TrySwitch(A, B, out _));
+
+        // Act
+        var actual = saves.TrySwitch(A, B, out _);
+
+        // Assert
+        Assert.IsTrue(actual);
         Assert.IsFalse(File.Exists(first.File + ".meta"));
-        Assert.IsTrue(saves.TrySwitch(B, A, out _));
+
+        // Act
+        var actual2 = saves.TrySwitch(B, A, out _);
+
+        // Assert
+        Assert.IsTrue(actual2);
 
         Assert.AreEqual("A1", File.ReadAllText(first.File));
         Assert.AreEqual("guidA", File.ReadAllText(first.File + ".meta"));
@@ -573,11 +772,16 @@ public sealed class PRSDKSaveSwitchTests
     [Test]
     public void Switch_ToSaveWithoutMeta_RemovesForeignMeta()
     {
+        // Arrange
         File.WriteAllText(first.File, "A1");
         File.WriteAllText(first.File + ".meta", "guidA");
         WriteProject(B, first, "B1");
 
-        Assert.IsTrue(saves.TrySwitch(A, B, out _));
+        // Act
+        var actual = saves.TrySwitch(A, B, out _);
+
+        // Assert
+        Assert.IsTrue(actual);
 
         Assert.AreEqual("B1", File.ReadAllText(first.File));
         Assert.IsFalse(File.Exists(first.File + ".meta"));
@@ -587,6 +791,7 @@ public sealed class PRSDKSaveSwitchTests
     [Test]
     public void RollBack_ToSaveWithoutMeta_RemovesForeignMeta()
     {
+        // Arrange
         File.WriteAllText(first.File, "A1");
         File.WriteAllText(second.File, "A2");
         WriteProject(B, first, "B1");
@@ -597,7 +802,11 @@ public sealed class PRSDKSaveSwitchTests
         using (new FileStream(second.File, FileMode.Open, FileAccess.Read, FileShare.Read))
             Assert.IsFalse(saves.TrySwitch(A, B, out _));
 
-        Assert.AreEqual("A1", File.ReadAllText(first.File));
+        // Act
+        var actual = File.ReadAllText(first.File);
+
+        // Assert
+        Assert.AreEqual("A1", actual);
         Assert.IsFalse(File.Exists(first.File + ".meta"));
         Assert.IsFalse(saves.HasUnfinished);
     }
@@ -605,10 +814,16 @@ public sealed class PRSDKSaveSwitchTests
     [Test]
     public void Switch_FromNotGuidOwner_TouchesNothing()
     {
+        // Arrange
         File.WriteAllText(first.File, "A1");
 
         // Испорченный Owner.txt: путь вместо GUID увёл бы копию файлов за пределы папки сохранений.
-        Assert.IsFalse(saves.TrySwitch("../..", B, out string error));
+
+        // Act
+        var actual = saves.TrySwitch("../..", B, out string error);
+
+        // Assert
+        Assert.IsFalse(actual);
 
         StringAssert.Contains("GUID", error);
         Assert.AreEqual("A1", File.ReadAllText(first.File));
@@ -619,6 +834,7 @@ public sealed class PRSDKSaveSwitchTests
     [Test]
     public void JournalNotDeleted_SwitchStillSucceeds_RecoverCompletes()
     {
+        // Arrange
         File.WriteAllText(first.File, "A1");
         WriteProject(B, first, "B1");
         // Журнал держат, пока пишется владелец: удалить его после записи не выйдет.
@@ -629,6 +845,7 @@ public sealed class PRSDKSaveSwitchTests
             journal ??= new FileStream(saves.JournalPath, FileMode.Open, FileAccess.Read, FileShare.Read);
         };
 
+        // Act
         try
         {
             Assert.IsTrue(saves.TrySwitch(A, B, out string error));
@@ -646,6 +863,7 @@ public sealed class PRSDKSaveSwitchTests
             journal?.Dispose();
         }
 
+        // Assert
         Assert.AreEqual(PRSDKSaveSwitch.Recovery.Completed, saves.RecoverInterrupted());
         Assert.AreEqual(B, owner);
         Assert.AreEqual("B1", File.ReadAllText(first.File));

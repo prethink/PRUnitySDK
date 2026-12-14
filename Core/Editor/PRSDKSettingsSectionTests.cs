@@ -36,8 +36,10 @@ public class PRSDKSettingsSectionTests
     [Test]
     public void Find_TranslatesPropertyNamesToBackingFields()
     {
+        // Act
         SerializedProperty property = section.Find(ShowDuration);
 
+        // Assert
         Assert.That(property, Is.Not.Null);
         Assert.That(property.propertyPath, Does.EndWith("<ShowDuration>k__BackingField"));
     }
@@ -45,19 +47,24 @@ public class PRSDKSettingsSectionTests
     [Test]
     public void IsDefault_FollowsValueChanges()
     {
+        // Act
         SerializedProperty property = section.Find(ShowDuration);
 
+        // Assert
         Assert.That(section.IsDefault(property), Is.True, "свежие настройки — значения по умолчанию");
 
+        // Act
         property.floatValue = 1.25f;
         section.End();
 
+        // Assert
         Assert.That(section.IsDefault(property), Is.False);
     }
 
     [Test]
     public void ResetToDefault_RestoresConstructorValue()
     {
+        // Arrange
         float standard = new MonoWindowTransition().ShowDuration;
         SerializedProperty property = section.Find(ShowDuration);
 
@@ -65,21 +72,28 @@ public class PRSDKSettingsSectionTests
         section.End();
 
         section.ResetToDefault(property);
+
+        // Act
         section.End();
 
+        // Assert
         Assert.That(settings.WindowTransition.Custom.ShowDuration, Is.EqualTo(standard).Within(1e-5f));
     }
 
     [Test]
     public void ResetAll_RestoresWholeSection()
     {
+        // Arrange
         section.Find("Enabled").boolValue = false;
         section.Find(ShowDuration).floatValue = 2f;
         section.End();
 
         section.ResetAll();
+
+        // Act
         section.End();
 
+        // Assert
         Assert.That(settings.WindowTransition.Enabled, Is.True);
         Assert.That(section.IsDefault(section.Root), Is.True);
     }

@@ -31,10 +31,15 @@ public sealed class PRSDKPlatformSettingsFileTests
     [Test]
     public void Load_PutsProjectCopy_IntoPlugin()
     {
+        // Arrange
         File.WriteAllText(live, "game A");
         Write(stored, "game B", DateTime.UtcNow.AddMinutes(-5));
 
-        Assert.AreEqual(PRSDKPlatformSettingsFile.LoadResult.Loaded, PRSDKPlatformSettingsFile.Load(live, stored, false, out _));
+        // Act
+        var actual = PRSDKPlatformSettingsFile.Load(live, stored, false, out _);
+
+        // Assert
+        Assert.AreEqual(PRSDKPlatformSettingsFile.LoadResult.Loaded, actual);
 
         Assert.AreEqual("game B", File.ReadAllText(live));
     }
@@ -42,9 +47,14 @@ public sealed class PRSDKPlatformSettingsFileTests
     [Test]
     public void Load_WithoutCopy_SeedsFromCurrent_AndKeepsIt()
     {
+        // Arrange
         File.WriteAllText(live, "game A");
 
-        Assert.AreEqual(PRSDKPlatformSettingsFile.LoadResult.Seeded, PRSDKPlatformSettingsFile.Load(live, stored, false, out _));
+        // Act
+        var actual = PRSDKPlatformSettingsFile.Load(live, stored, false, out _);
+
+        // Assert
+        Assert.AreEqual(PRSDKPlatformSettingsFile.LoadResult.Seeded, actual);
 
         Assert.AreEqual("game A", File.ReadAllText(live));
         Assert.AreEqual("game A", File.ReadAllText(stored));
@@ -53,10 +63,15 @@ public sealed class PRSDKPlatformSettingsFileTests
     [Test]
     public void Load_PreferNewer_KeepsFreshEdit_AndUpdatesCopy()
     {
+        // Arrange
         Write(stored, "old", DateTime.UtcNow.AddMinutes(-5));
         File.WriteAllText(live, "edited");
 
-        Assert.AreEqual(PRSDKPlatformSettingsFile.LoadResult.KeptNewer, PRSDKPlatformSettingsFile.Load(live, stored, true, out _));
+        // Act
+        var actual = PRSDKPlatformSettingsFile.Load(live, stored, true, out _);
+
+        // Assert
+        Assert.AreEqual(PRSDKPlatformSettingsFile.LoadResult.KeptNewer, actual);
 
         Assert.AreEqual("edited", File.ReadAllText(live));
         Assert.AreEqual("edited", File.ReadAllText(stored));
@@ -65,10 +80,15 @@ public sealed class PRSDKPlatformSettingsFileTests
     [Test]
     public void Load_PreferNewer_TakesCopyFromGit_WhenItIsNewer()
     {
+        // Arrange
         Write(live, "local", DateTime.UtcNow.AddMinutes(-5));
         File.WriteAllText(stored = PrepareStored(), "pulled");
 
-        Assert.AreEqual(PRSDKPlatformSettingsFile.LoadResult.Loaded, PRSDKPlatformSettingsFile.Load(live, stored, true, out _));
+        // Act
+        var actual = PRSDKPlatformSettingsFile.Load(live, stored, true, out _);
+
+        // Assert
+        Assert.AreEqual(PRSDKPlatformSettingsFile.LoadResult.Loaded, actual);
 
         Assert.AreEqual("pulled", File.ReadAllText(live));
     }
@@ -76,11 +96,16 @@ public sealed class PRSDKPlatformSettingsFileTests
     [Test]
     public void Load_Same_TouchesNothing()
     {
+        // Arrange
         File.WriteAllText(live, "same");
         Write(stored, "same", DateTime.UtcNow.AddMinutes(-5));
         DateTime before = File.GetLastWriteTimeUtc(stored);
 
-        Assert.AreEqual(PRSDKPlatformSettingsFile.LoadResult.Same, PRSDKPlatformSettingsFile.Load(live, stored, true, out _));
+        // Act
+        var actual = PRSDKPlatformSettingsFile.Load(live, stored, true, out _);
+
+        // Assert
+        Assert.AreEqual(PRSDKPlatformSettingsFile.LoadResult.Same, actual);
 
         Assert.AreEqual(before, File.GetLastWriteTimeUtc(stored));
     }
@@ -88,9 +113,14 @@ public sealed class PRSDKPlatformSettingsFileTests
     [Test]
     public void Load_WithoutLiveFile_RestoresProjectCopy()
     {
+        // Arrange
         Write(stored, "game B", DateTime.UtcNow);
 
-        Assert.AreEqual(PRSDKPlatformSettingsFile.LoadResult.Loaded, PRSDKPlatformSettingsFile.Load(live, stored, false, out _));
+        // Act
+        var actual = PRSDKPlatformSettingsFile.Load(live, stored, false, out _);
+
+        // Assert
+        Assert.AreEqual(PRSDKPlatformSettingsFile.LoadResult.Loaded, actual);
 
         Assert.AreEqual("game B", File.ReadAllText(live));
     }
@@ -98,7 +128,11 @@ public sealed class PRSDKPlatformSettingsFileTests
     [Test]
     public void Load_WithoutLiveFileAndCopy_DoesNothing()
     {
-        Assert.AreEqual(PRSDKPlatformSettingsFile.LoadResult.None, PRSDKPlatformSettingsFile.Load(live, stored, false, out _));
+        // Act
+        var actual = PRSDKPlatformSettingsFile.Load(live, stored, false, out _);
+
+        // Assert
+        Assert.AreEqual(PRSDKPlatformSettingsFile.LoadResult.None, actual);
 
         Assert.IsFalse(File.Exists(live));
         Assert.IsFalse(File.Exists(stored));
@@ -107,6 +141,7 @@ public sealed class PRSDKPlatformSettingsFileTests
     [Test]
     public void Save_LockedCopy_FailsAndKeepsOldCopy()
     {
+        // Arrange
         Write(stored, "old copy", DateTime.UtcNow.AddMinutes(-5));
         File.WriteAllText(live, "new");
 
@@ -116,13 +151,18 @@ public sealed class PRSDKPlatformSettingsFileTests
             Assert.IsNotNull(error);
         }
 
-        Assert.AreEqual("old copy", File.ReadAllText(stored));
+        // Act
+        var actual = File.ReadAllText(stored);
+
+        // Assert
+        Assert.AreEqual("old copy", actual);
         Assert.IsFalse(File.Exists(stored + ".new"));
     }
 
     [Test]
     public void Load_LockedPluginFile_FailsAndKeepsBoth()
     {
+        // Arrange
         File.WriteAllText(live, "game A");
         Write(stored, "game B", DateTime.UtcNow.AddMinutes(-5));
 
@@ -133,18 +173,31 @@ public sealed class PRSDKPlatformSettingsFileTests
             Assert.IsNotNull(error);
         }
 
-        Assert.AreEqual("game A", File.ReadAllText(live));
+        // Act
+        var actual = File.ReadAllText(live);
+
+        // Assert
+        Assert.AreEqual("game A", actual);
         Assert.AreEqual("game B", File.ReadAllText(stored));
     }
 
     [Test]
     public void Save_SkipsEqual_AndWritesChanged()
     {
+        // Arrange
         File.WriteAllText(live, "v1");
-        Assert.IsTrue(PRSDKPlatformSettingsFile.Save(live, stored, out _));
+
+        // Act
+        var actual = PRSDKPlatformSettingsFile.Save(live, stored, out _);
+
+        // Assert
+        Assert.IsTrue(actual);
         Assert.IsFalse(PRSDKPlatformSettingsFile.Save(live, stored, out _));
 
+        // Act
         File.WriteAllText(live, "v2");
+
+        // Assert
         Assert.IsTrue(PRSDKPlatformSettingsFile.Save(live, stored, out _));
         Assert.AreEqual("v2", File.ReadAllText(stored));
     }

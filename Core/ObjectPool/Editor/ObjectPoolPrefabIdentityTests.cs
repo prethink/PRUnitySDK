@@ -39,13 +39,18 @@ public class ObjectPoolPrefabIdentityTests
     [Test]
     public void ShowEntity_TwoPrefabsWithSamePoolKey_EachGetsOwnInstance()
     {
+        // Arrange
         Entity first = CreatePrefab<Entity>("First");
         Entity second = CreatePrefab<Entity>("Second");
+
+        // Act / Assert
         Assert.AreEqual(first.GetPoolKey(), second.GetPoolKey(), "Проверка имеет смысл только при совпадающем ключе.");
 
+        // Act
         Entity fromFirst = pool.ShowEntity(first, Vector3.zero);
         Entity fromSecond = pool.ShowEntity(second, Vector3.zero);
 
+        // Assert
         Assert.AreEqual(first.name + "(Clone)", fromFirst.name);
         Assert.AreEqual(second.name + "(Clone)", fromSecond.name);
     }
@@ -53,16 +58,19 @@ public class ObjectPoolPrefabIdentityTests
     [Test]
     public void ShowEntity_ReturnedInstance_ComesBackForItsOwnPrefab()
     {
+        // Arrange
         Entity first = CreatePrefab<Entity>("First");
         Entity second = CreatePrefab<Entity>("Second");
 
         Entity fromFirst = pool.ShowEntity(first, Vector3.zero);
         pool.OnObjectDestroy(fromFirst.gameObject);
 
+        // Act
         // Свободный экземпляр первого не должен достаться второму префабу.
         Entity fromSecond = pool.ShowEntity(second, Vector3.zero);
         Entity firstAgain = pool.ShowEntity(first, Vector3.zero);
 
+        // Assert
         Assert.AreEqual(second.name + "(Clone)", fromSecond.name);
         Assert.AreSame(fromFirst, firstAgain);
     }
@@ -70,12 +78,15 @@ public class ObjectPoolPrefabIdentityTests
     [Test]
     public void ShowObject_TwoPrefabsWithSameComponentType_EachGetsOwnInstance()
     {
+        // Arrange
         BoxCollider first = CreatePrefab<BoxCollider>("First");
         BoxCollider second = CreatePrefab<BoxCollider>("Second");
 
+        // Act
         BoxCollider fromFirst = pool.ShowObject(first, Vector3.zero, out _);
         BoxCollider fromSecond = pool.ShowObject(second, Vector3.zero, out _);
 
+        // Assert
         Assert.AreEqual(first.name + "(Clone)", fromFirst.name);
         Assert.AreEqual(second.name + "(Clone)", fromSecond.name);
     }
@@ -83,6 +94,7 @@ public class ObjectPoolPrefabIdentityTests
     [Test]
     public void ShowObject_TwoPrefabsWithSameName_EachGetsOwnInstance()
     {
+        // Arrange
         GameObject first = CreatePrefab<Transform>("Twin").gameObject;
         GameObject second = CreatePrefab<Transform>("Twin").gameObject;
         second.AddComponent<BoxCollider>();
@@ -90,43 +102,58 @@ public class ObjectPoolPrefabIdentityTests
         GameObject fromFirst = pool.ShowObject(first, Vector3.zero, out _);
         GameObject fromSecond = pool.ShowObject(second, Vector3.zero, out _);
 
-        Assert.IsFalse(fromFirst.TryGetComponent<BoxCollider>(out _));
+        // Act
+        var actual = fromFirst.TryGetComponent<BoxCollider>(out _);
+
+        // Assert
+        Assert.IsFalse(actual);
         Assert.IsTrue(fromSecond.TryGetComponent<BoxCollider>(out _));
     }
 
     [Test]
     public void ShowObject_GameObjectAndComponentOfSamePrefab_ShareOnePool()
     {
+        // Arrange
         BoxCollider prefab = CreatePrefab<BoxCollider>("Shared");
 
         GameObject asObject = pool.ShowObject(prefab.gameObject, Vector3.zero, out _);
         pool.OnObjectDestroy(asObject);
+
+        // Act
         BoxCollider asComponent = pool.ShowObject(prefab, Vector3.zero, out _);
 
+        // Assert
         Assert.AreSame(asObject, asComponent.gameObject);
     }
 
     [Test]
     public void ShowEntity_RepeatedShowAndReturn_ReusesOneInstance()
     {
+        // Arrange
         Entity prefab = CreatePrefab<Entity>("Repeated");
 
+        // Act
         for (int i = 0; i < 5; i++)
             pool.OnObjectDestroy(pool.ShowEntity(prefab, Vector3.zero).gameObject);
 
+        // Assert
         Assert.AreEqual(1, CountInstances(prefab));
     }
 
     [Test]
     public void ShowEntity_WithoutParentAfterParentedShow_DoesNotKeepOldParent()
     {
+        // Arrange
         Entity prefab = CreatePrefab<Entity>("Parented");
         Transform oldParent = new GameObject(Prefix + "OldParent").transform;
 
         Entity first = pool.ShowEntity(prefab, oldParent);
         pool.OnObjectDestroy(first.gameObject);
+
+        // Act
         Entity again = pool.ShowEntity(prefab, Vector3.zero);
 
+        // Assert
         Assert.AreSame(first, again, "Проверка про повторную выдачу того же экземпляра.");
         Assert.AreNotSame(oldParent, again.transform.parent);
     }
@@ -134,18 +161,23 @@ public class ObjectPoolPrefabIdentityTests
     [Test]
     public void OnObjectDestroy_MovesInstanceBackToPoolContainer()
     {
+        // Arrange
         Entity prefab = CreatePrefab<Entity>("Returned");
         Transform oldParent = new GameObject(Prefix + "OldParent").transform;
 
         Entity shown = pool.ShowEntity(prefab, oldParent);
+
+        // Act
         pool.OnObjectDestroy(shown.gameObject);
 
+        // Assert
         Assert.AreNotSame(oldParent, shown.transform.parent);
     }
 
     [Test]
     public void ShowEntity_OldParentDestroyedWhileInPool_KeepsPooledInstance()
     {
+        // Arrange
         Entity prefab = CreatePrefab<Entity>("Orphan");
         var oldParent = new GameObject(Prefix + "OldParent");
 
@@ -153,8 +185,10 @@ public class ObjectPoolPrefabIdentityTests
         pool.OnObjectDestroy(first.gameObject);
         Object.DestroyImmediate(oldParent);
 
+        // Act
         Entity again = pool.ShowEntity(prefab, Vector3.zero);
 
+        // Assert
         Assert.AreSame(first, again, "Свободный экземпляр не должен погибнуть вместе с родителем прошлой выдачи.");
         Assert.AreEqual(1, CountInstances(prefab));
     }
@@ -162,50 +196,64 @@ public class ObjectPoolPrefabIdentityTests
     [Test]
     public void OnObjectDestroy_FullDestroy_DestroysInstance()
     {
+        // Arrange
         BoxCollider prefab = CreatePrefab<BoxCollider>("FullDestroy");
 
         pool.ShowObject(prefab, Vector3.zero, out PoolObject poolObject);
+
+        // Act
         pool.OnObjectDestroy(poolObject, fullDestroy: true);
 
+        // Assert
         Assert.AreEqual(0, CountInstances(prefab));
     }
 
     [Test]
     public void RegisterEntityPool_CountsInstancesAlreadyShown()
     {
+        // Arrange
         Entity prefab = CreatePrefab<Entity>("Busy");
 
         for (int i = 0; i < 3; i++)
             pool.ShowEntity(prefab, Vector3.zero);
 
+        // Act
         // Три экземпляра уже есть, хоть и выданы: прогреву до трёх создавать нечего.
         pool.RegisterEntityPool(prefab, 3);
 
+        // Assert
         Assert.AreEqual(3, CountInstances(prefab));
     }
 
     [Test]
     public void RegisterEntityPool_Repeated_DoesNotRestartFilling()
     {
+        // Arrange
         Entity prefab = CreatePrefab<Entity>("Twice");
 
+        // Act
         // Первый прогрев создал один экземпляр и ждёт кадров на остальные два.
         pool.RegisterEntityPool(prefab, 3);
         pool.RegisterEntityPool(prefab, 3);
 
+        // Assert
         Assert.AreEqual(1, CountInstances(prefab));
     }
 
     [Test]
     public void ShowEntity_UsesInstancesFromRegisterEntityPool()
     {
+        // Arrange
         Entity prefab = CreatePrefab<Entity>("Prewarmed");
 
         // В редакторе корутина наполнения успевает только первый шаг: один экземпляр.
         pool.RegisterEntityPool(prefab, 3);
         int prewarmed = CountInstances(prefab);
+
+        // Act
         Entity shown = pool.ShowEntity(prefab, Vector3.zero);
 
+        // Assert
         Assert.AreEqual(1, prewarmed);
         Assert.AreEqual(1, CountInstances(prefab), "Выдача должна взять прогретый экземпляр, а не создать новый.");
         Assert.IsTrue(shown != null);
@@ -214,17 +262,22 @@ public class ObjectPoolPrefabIdentityTests
     [Test]
     public void ShowObject_UsesInstancesFromRegisterPrefabPool()
     {
+        // Arrange
         BoxCollider prefab = CreatePrefab<BoxCollider>("PrewarmedObject");
 
         pool.RegisterPrefabPool(prefab.gameObject, 3);
+
+        // Act
         pool.ShowObject(prefab, Vector3.zero, out _);
 
+        // Assert
         Assert.AreEqual(1, CountInstances(prefab));
     }
 
     [Test]
     public void ShowObject_DuringFilling_TakesNextPrefabInTurn()
     {
+        // Arrange
         GameObject first = CreatePrefab<Transform>("TurnA").gameObject;
         GameObject second = CreatePrefab<Transform>("TurnB").gameObject;
 
@@ -237,6 +290,7 @@ public class ObjectPoolPrefabIdentityTests
         Random.State saved = Random.state;
         PoolObject onDemand;
 
+        // Act
         try
         {
             Random.InitState(SeedPickingFirstOfTwo());
@@ -247,12 +301,14 @@ public class ObjectPoolPrefabIdentityTests
             Random.state = saved;
         }
 
+        // Assert
         Assert.AreEqual(second.name + "(Clone)", onDemand.InstanceGameObject.name);
     }
 
     [Test]
     public void ShowObject_WithoutParent_PlacesAtWorldPosition()
     {
+        // Arrange
         // Менеджер пула создаётся из префаба со сдвинутым корнем: контейнер не в начале координат.
         MovePoolContainer(new Vector3(-14f, 3f, -65f));
         BoxCollider prefab = CreatePrefab<BoxCollider>("World");
@@ -261,8 +317,11 @@ public class ObjectPoolPrefabIdentityTests
         BoxCollider first = pool.ShowObject(prefab, target, out _);
         Vector3 firstPosition = first.transform.position;
         pool.OnObjectDestroy(first.gameObject);
+
+        // Act
         BoxCollider again = pool.ShowObject(prefab, target, out _);
 
+        // Assert
         Assert.AreEqual(target, firstPosition);
         Assert.AreEqual(target, again.transform.position);
     }
@@ -270,18 +329,22 @@ public class ObjectPoolPrefabIdentityTests
     [Test]
     public void ShowEntity_WithoutParent_PlacesAtWorldPosition()
     {
+        // Arrange
         MovePoolContainer(new Vector3(-14f, 3f, -65f));
         Entity prefab = CreatePrefab<Entity>("WorldEntity");
         var target = new Vector3(1f, 2f, 3f);
 
+        // Act
         Entity shown = pool.ShowEntity(prefab, target);
 
+        // Assert
         Assert.AreEqual(target, shown.transform.position);
     }
 
     [Test]
     public void ShowObject_EveryTransformOverload_BecomesChildAtItsPlace()
     {
+        // Arrange
         MovePoolContainer(new Vector3(-14f, 3f, -65f));
         GameObject prefab = CreatePrefab<Transform>("AtTransform").gameObject;
         Transform anchor = new GameObject(Prefix + "Anchor").transform;
@@ -304,8 +367,14 @@ public class ObjectPoolPrefabIdentityTests
 
         foreach ((string overload, PoolObject result) in shown)
         {
+            // Arrange
             Transform placed = result.InstanceGameObject.transform;
-            Assert.AreSame(anchor, placed.parent, overload + ": не дочерний");
+
+            // Act
+            var actual = placed.parent;
+
+            // Assert
+            Assert.AreSame(anchor, actual, overload + ": не дочерний");
             Assert.AreEqual(anchor.position, placed.position, overload + ": не в точке");
             Assert.IsTrue(Quaternion.Angle(anchor.rotation, placed.rotation) < 0.01f, overload + ": не тем поворотом");
         }
@@ -314,6 +383,7 @@ public class ObjectPoolPrefabIdentityTests
     [Test]
     public void ShowObject_ComponentWithPositionAndRotation_PlacesWithoutParent()
     {
+        // Arrange
         MovePoolContainer(new Vector3(-14f, 3f, -65f));
         GameObject prefab = CreatePrefab<Transform>("AtPoint").gameObject;
         Transform owner = new GameObject(Prefix + "Owner").transform;
@@ -321,8 +391,11 @@ public class ObjectPoolPrefabIdentityTests
         Quaternion rotation = Quaternion.Euler(0f, 45f, 0f);
 
         pool.RegisterPoolObject(owner, Prefix + "AtPoint", prefab);
+
+        // Act
         Transform placed = pool.ShowObject(owner, Prefix + "AtPoint", target, rotation).InstanceGameObject.transform;
 
+        // Assert
         Assert.AreNotSame(owner, placed.parent);
         Assert.AreEqual(target, placed.position);
         Assert.IsTrue(Quaternion.Angle(rotation, placed.rotation) < 0.01f);
